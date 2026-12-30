@@ -1,0 +1,337 @@
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import Globe, { type GlobeMethods } from 'react-globe.gl';
+import * as THREE from 'three';
+import type { Pulse } from '@shared/types';
+import {
+  classifyZoneState,
+  getCountryFeatures,
+  getStaticMeridians,
+  getWaveMeridians,
+  type CountryFeature,
+  type MeridianPath,
+} from '../lib/geo';
+
+export interface GlobeCanvasHandle {
+  flyTo: (lat: number, lng: number, altitude?: number) => void;
+}
+
+interface GlobeCanvasProps {
+  quantizedOffset: number;
+  midnightLng: number;
+  pulses: Pulse[];
+  latestIncoming: Pulse | null;
+  lockToWave: boolean;
+  onUserInteract: () => void;
+}
+
+interface ActiveRing {
+  id: string;
+  lat: number;
+  lng: number;
+  expiresAt: number;
+}
+
+interface ActiveCallout {
+  id: string;
+  city: string;
+  message: string;
+  lat: number;
+  lng: number;
+  expiresAt: number;
+}
+
+function readToken(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(function GlobeCanvas(
+  { quantizedOffset, midnightLng, pulses, latestIncoming, lockToWave, onUserInteract },
+  ref
+) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const globeRef = useRef<GlobeMethods | undefined>(undefined);
+  const initializedViewRef = useRef(false);
+
+  const [size, setSize] = useState<{ width: number; height: number }>(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  }));
+  const [rings, setRings] = useState<ActiveRing[]>([]);
+  const [callouts, setCallouts] = useState<ActiveCallout[]>([]);
+
+  // Read palette tokens from CSS custom properties once
+  const palette = useMemo(
+    () => ({
+      void: readToken('--zz-void'),
+      ocean: readToken('--zz-surface-0'),
+      oceanEmissive: readToken('--zz-ocean-emissive'),
+      oceanSpecular: readToken('--zz-ocean-specular'),
+      atmosphere: readToken('--zz-atmosphere'),
+      land2026Fill: readToken('--zz-land-2026-fill'),
+      land2026Stroke: readToken('--zz-land-2026-stroke'),
+      land2027Fill: readToken('--zz-land-2027-fill'),
+      land2027Stroke: readToken('--zz-land-2027-stroke'),
+      landActiveFill: readToken('--zz-land-active-fill'),
+      landActiveStroke: readToken('--zz-land-active-stroke'),
+      meridianGrid: readToken('--zz-meridian-grid'),
+      waveTrail: readToken('--zz-wave-trail'),
+      zero: readToken('--zz-zero'),
+      ink1: readToken('--zz-ink-1'),
+      ink3: readToken('--zz-ink-3'),
+    }),
+    []
+  );
+
+  // Memoized static geometry
+  const countries = useMemo(() => getCountryFeatures(), []);
+  const staticMeridians = useMemo(() => getStaticMeridians(), []);
+
+  // Combined meridians updated cleanly as the wave advances
+  const allPaths = useMemo<MeridianPath[]>(() => {
+    return [...staticMeridians, ...getWaveMeridians(midnightLng)];
+  }, [staticMeridians, midnightLng]);
+
+  // Custom matte ocean material
+  const globeMaterial = useMemo(() => {
+    return new THREE.MeshPhongMaterial({
+      color: new THREE.Color(palette.ocean),
+      emissive: new THREE.Color(palette.oceanEmissive),
+      specular: new THREE.Color(palette.oceanSpecular),
+      shininess: 3,
+    });
+  }, [palette.ocean, palette.oceanEmissive, palette.oceanSpecular]);
+
+  useEffect(() => {
+    return () => {
+      globeMaterial.dispose();
+    };
+  }, [globeMaterial]);
+
+  // Responsive container sizing via ResizeObserver
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      if (width > 0 && height > 0) {
+        setSize({ width: Math.round(width), height: Math.round(height) });
+      }
+    });
+    ro.observe(el);
+
+    return () => ro.disconnect();
+  }, []);
+
+  // Expose flyTo imperatively for PulseFeed clicks
+  useImperativeHandle(ref, () => ({
+    flyTo(lat: number, lng: number, altitude: number = 1.65) {
+      globeRef.current?.pointOfView({ lat, lng, altitude }, 950);
+    },
+  }));
+
+  // Initial camera orientation & manual drag listener to disengage wave lock
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe) return;
+
+    const controls = globe.controls();
+    if (controls) {
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.minDistance = 140;
+      controls.maxDistance = 520;
+      controls.enablePan = false;
+
+      const handleStart = () => {
+        onUserInteract();
+      };
+      controls.addEventListener('start', handleStart);
+
+      if (!initializedViewRef.current) {
+        initializedViewRef.current = true;
+        globe.pointOfView({ lat: 15, lng: midnightLng, altitude: 2.3 }, 0);
+      }
+
+      return () => {
+        controls.removeEventListener('start', handleStart);
+      };
+    }
+    return undefined;
+  }, [midnightLng, onUserInteract]);
+
+  // Gently follow the midnight meridian when LOCK TO WAVE is enabled
+  useEffect(() => {
+    if (!lockToWave || !initializedViewRef.current) return;
+    globeRef.current?.pointOfView({ lat: 15, lng: midnightLng, altitude: 2.3 }, 600);
+  }, [lockToWave, midnightLng]);
+
+  // Spawn expanding ring (6s TTL) and floating callout (10s TTL, max 3) on each incoming pulse
+  useEffect(() => {
+    if (!latestIncoming) return;
+    const now = Date.now();
+
+    setRings((prev) => [
+      ...prev.filter((r) => r.expiresAt > now),
+      {
+        id: latestIncoming.id,
+        lat: latestIncoming.lat,
+        lng: latestIncoming.lng,
+        expiresAt: now + 6_000,
+      },
+    ]);
+
+    setCallouts((prev) => {
+      const next = [
+        ...prev.filter((c) => c.expiresAt > now && c.id !== latestIncoming.id),
+        {
+          id: latestIncoming.id,
+          city: latestIncoming.city,
+          message: latestIncoming.message,
+          lat: latestIncoming.lat,
+          lng: latestIncoming.lng,
+          expiresAt: now + 10_000,
+        },
+      ];
+      return next.slice(-3);
+    });
+  }, [latestIncoming]);
+
+  // Prune expired rings and callouts cleanly
+  useEffect(() => {
+    if (rings.length === 0 && callouts.length === 0) return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setRings((prev) => {
+        const filtered = prev.filter((r) => r.expiresAt > now);
+        return filtered.length === prev.length ? prev : filtered;
+      });
+      setCallouts((prev) => {
+        const filtered = prev.filter((c) => c.expiresAt > now);
+        return filtered.length === prev.length ? prev : filtered;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [rings.length, callouts.length]);
+
+  // Recent pulse spikes scaled by recency
+  const spikeData = useMemo(() => {
+    const now = Date.now();
+    return pulses.map((p) => {
+      const ageMs = Math.max(0, now - p.timestamp);
+      const isFresh = ageMs < 5 * 60_000;
+      const recency = Math.max(0, 1 - ageMs / (60 * 60_000));
+      return {
+        ...p,
+        spikeAlt: 0.02 + recency * 0.13,
+        spikeColor: isFresh ? palette.ink1 : palette.ink3,
+      };
+    });
+  }, [pulses, palette.ink1, palette.ink3]);
+
+  return (
+    <div
+      ref={containerRef}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100vh',
+        backgroundColor: palette.void,
+        cursor: 'grab',
+      }}
+      onPointerDown={(e) => {
+        e.currentTarget.style.cursor = 'grabbing';
+      }}
+      onPointerUp={(e) => {
+        e.currentTarget.style.cursor = 'grab';
+      }}
+    >
+      <Globe
+        ref={globeRef}
+        width={size.width}
+        height={size.height}
+        backgroundColor={palette.void}
+        globeMaterial={globeMaterial}
+        showGraticules={false}
+        showAtmosphere
+        atmosphereColor={palette.atmosphere}
+        atmosphereAltitude={0.1}
+        // Country polygons colored & elevated by 2026 / active / 2027 state
+        polygonsData={countries}
+        polygonGeoJsonGeometry={(d: object) => (d as CountryFeature).geometry as never}
+        polygonCapColor={(d: object) => {
+          const state = classifyZoneState((d as CountryFeature).properties.tzOffset, quantizedOffset);
+          if (state === 'ACTIVE_WINDOW') return palette.landActiveFill;
+          return state === 'IS_2027' ? palette.land2027Fill : palette.land2026Fill;
+        }}
+        polygonSideColor={() => palette.void}
+        polygonStrokeColor={(d: object) => {
+          const state = classifyZoneState((d as CountryFeature).properties.tzOffset, quantizedOffset);
+          if (state === 'ACTIVE_WINDOW') return palette.landActiveStroke;
+          return state === 'IS_2027' ? palette.land2027Stroke : palette.land2026Stroke;
+        }}
+        polygonAltitude={(d: object) => {
+          const state = classifyZoneState((d as CountryFeature).properties.tzOffset, quantizedOffset);
+          return state === 'IS_2026' ? 0.005 : 0.012;
+        }}
+        polygonsTransitionDuration={280}
+        // 24 static timezone meridians + active 00:00 wave + trailing band
+        pathsData={allPaths}
+        pathPoints="coords"
+        pathPointLat={(p: unknown) => (p as [number, number, number])[0]}
+        pathPointLng={(p: unknown) => (p as [number, number, number])[1]}
+        pathPointAlt={(p: unknown) => (p as [number, number, number])[2]}
+        pathColor={(d: object) => {
+          const kind = (d as MeridianPath).kind;
+          if (kind === 'wave') return palette.zero;
+          if (kind === 'trail') return palette.waveTrail;
+          return palette.meridianGrid;
+        }}
+        pathStroke={(d: object) => {
+          const kind = (d as MeridianPath).kind;
+          if (kind === 'wave') return 2.2;
+          if (kind === 'trail') return 5.5;
+          return 0.6;
+        }}
+        pathTransitionDuration={0}
+        // Expanding ripple rings on incoming pulses
+        ringsData={rings}
+        ringLat="lat"
+        ringLng="lng"
+        ringColor={() => (t: number) => `rgba(255, 255, 255, ${Math.max(0, 1 - t)})`}
+        ringMaxRadius={6}
+        ringPropagationSpeed={3}
+        ringRepeatPeriod={800}
+        // Persistent vertical activity spikes
+        pointsData={spikeData}
+        pointLat="lat"
+        pointLng="lng"
+        pointAltitude="spikeAlt"
+        pointRadius={0.18}
+        pointColor="spikeColor"
+        pointsMerge={false}
+        // Latest 3 floating callout tags (10s TTL)
+        htmlElementsData={callouts}
+        htmlLat="lat"
+        htmlLng="lng"
+        htmlAltitude={0.18}
+        htmlElement={(d) => {
+          const item = d as ActiveCallout;
+          const el = document.createElement('div');
+          el.className = 'zz-globe-tag';
+          const citySpan = document.createElement('span');
+          citySpan.className = 'zz-globe-tag-city';
+          citySpan.textContent = item.city;
+          el.appendChild(citySpan);
+          const msgSpan = document.createElement('span');
+          msgSpan.textContent = item.message;
+          el.appendChild(msgSpan);
+          return el;
+        }}
+      />
+    </div>
+  );
+});

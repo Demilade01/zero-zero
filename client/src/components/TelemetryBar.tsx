@@ -1,0 +1,238 @@
+import { PauseIcon, PlayIcon, SymbolIcon } from '@radix-ui/react-icons';
+import { SIM_END_UTC, SIM_START_UTC, type ConnectionStatus } from '@shared/types';
+import type { SimSpeed } from '../hooks/useMidnightClock';
+
+interface TelemetryBarProps {
+  progressPercent: number;
+  zonesCompleted: number;
+  totalZones: number;
+  onlineCount: number;
+  status: ConnectionStatus;
+  simEnabled: boolean;
+  simPlaying: boolean;
+  simSpeed: SimSpeed;
+  simUtcMs: number;
+  onToggleSim: () => void;
+  onTogglePlay: () => void;
+  onChangeSpeed: (speed: SimSpeed) => void;
+  onScrub: (value: number) => void;
+  onTriggerDemoPulse: () => void;
+}
+
+const SPEEDS: SimSpeed[] = [1, 300, 1800];
+
+function formatUtcTimestamp(ms: number): string {
+  const d = new Date(ms);
+  const mon = d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' }).toUpperCase();
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${mon} ${day} ${hh}:${mm} UTC`;
+}
+
+export function TelemetryBar({
+  progressPercent,
+  zonesCompleted,
+  totalZones,
+  onlineCount,
+  status,
+  simEnabled,
+  simPlaying,
+  simSpeed,
+  simUtcMs,
+  onToggleSim,
+  onTogglePlay,
+  onChangeSpeed,
+  onScrub,
+  onTriggerDemoPulse,
+}: TelemetryBarProps) {
+  const dotClass =
+    status === 'LIVE'
+      ? 'zz-dot zz-dot-live'
+      : status === 'RECONNECTING'
+        ? 'zz-dot zz-dot-reconnecting'
+        : 'zz-dot zz-dot-offline';
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+      <div
+        className="zz-panel"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'stretch',
+          height: '34px',
+        }}
+      >
+        <div
+          className="zz-tabular"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '0 12px',
+            fontSize: '11px',
+            letterSpacing: '0.06em',
+            color: 'var(--zz-ink-2)',
+            borderRight: '1px solid var(--zz-border)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <span style={{ color: 'var(--zz-ink-3)' }}>2027</span>
+          <span style={{ color: 'var(--zz-ink-1)' }}>{String(progressPercent).padStart(2, '0')}%</span>
+          <span style={{ color: 'var(--zz-ink-3)', fontSize: '10px' }}>
+            {String(zonesCompleted).padStart(2, '0')}/{totalZones}
+          </span>
+        </div>
+
+        <div
+          className="zz-tabular"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '7px',
+            padding: '0 12px',
+            fontSize: '11px',
+            letterSpacing: '0.06em',
+            color: 'var(--zz-ink-2)',
+            borderRight: '1px solid var(--zz-border)',
+            whiteSpace: 'nowrap',
+          }}
+          title={`Connection status: ${status}`}
+        >
+          <span className={dotClass} aria-hidden="true" />
+          <span style={{ color: 'var(--zz-ink-3)' }}>NODES</span>
+          <span style={{ color: 'var(--zz-ink-1)' }}>{onlineCount}</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onToggleSim}
+          aria-pressed={simEnabled}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '0 12px',
+            border: 'none',
+            background: simEnabled ? 'var(--zz-surface-elevated)' : 'transparent',
+            color: simEnabled ? 'var(--zz-ink-1)' : 'var(--zz-ink-2)',
+            fontFamily: 'var(--zz-font-mono)',
+            fontSize: '11px',
+            fontWeight: 500,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+            borderRadius: '0 2px 2px 0',
+          }}
+        >
+          {simEnabled && (
+            <span
+              className="zz-dot"
+              style={{ backgroundColor: 'var(--zz-signal)' }}
+              aria-hidden="true"
+            />
+          )}
+          <span>SIMULATE</span>
+        </button>
+      </div>
+
+      {simEnabled && (
+        <div
+          className="zz-panel"
+          style={{
+            width: 'min(360px, calc(100vw - 24px))',
+            padding: '10px 12px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+            }}
+          >
+            <span
+              className="zz-tabular"
+              style={{
+                fontSize: '10px',
+                letterSpacing: '0.08em',
+                color: 'var(--zz-ink-2)',
+              }}
+            >
+              {formatUtcTimestamp(simUtcMs)}
+            </span>
+            <span
+              className="zz-tabular"
+              style={{
+                fontSize: '10px',
+                letterSpacing: '0.08em',
+                color: 'var(--zz-ink-3)',
+              }}
+            >
+              UTC+14 → UTC-12
+            </span>
+          </div>
+
+          <input
+            type="range"
+            className="zz-range"
+            min={SIM_START_UTC}
+            max={SIM_END_UTC}
+            step={60_000}
+            value={simUtcMs}
+            onChange={(e) => onScrub(Number(e.target.value))}
+            aria-label="Simulation UTC timeline scrubber"
+          />
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <button
+                type="button"
+                className={`zz-btn ${simPlaying ? 'zz-btn-inverted' : ''}`}
+                onClick={onTogglePlay}
+                style={{ padding: '4px 8px' }}
+                aria-label={simPlaying ? 'Pause simulation' : 'Play simulation'}
+              >
+                {simPlaying ? <PauseIcon width={12} height={12} /> : <PlayIcon width={12} height={12} />}
+              </button>
+
+              {SPEEDS.map((spd) => (
+                <button
+                  key={spd}
+                  type="button"
+                  className={`zz-btn ${simSpeed === spd ? 'zz-btn-inverted' : ''}`}
+                  onClick={() => onChangeSpeed(spd)}
+                  style={{ padding: '4px 7px', fontSize: '10px' }}
+                >
+                  {spd}x
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="zz-btn zz-btn-invert-hover"
+              onClick={onTriggerDemoPulse}
+              style={{ padding: '4px 8px', fontSize: '10px' }}
+            >
+              <SymbolIcon width={11} height={11} />
+              <span>DEMO PULSE</span>
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
