@@ -41,8 +41,20 @@ const SIM_MESSAGES = [
 
 let simCursor = 0;
 
-export function buildDemoPulseInput(): Omit<Pulse, 'id' | 'timestamp'> {
-  const loc = SIM_CITIES[simCursor % SIM_CITIES.length];
+function angularDistanceDeg(a: number, b: number): number {
+  const diff = Math.abs(a - b) % 360;
+  return diff > 180 ? 360 - diff : diff;
+}
+
+export function buildDemoPulseInput(nearLng?: number): Omit<Pulse, 'id' | 'timestamp'> {
+  let loc: SimCity;
+  if (typeof nearLng === 'number' && Number.isFinite(nearLng)) {
+    const nearby = SIM_CITIES.filter((c) => angularDistanceDeg(c.lng, nearLng) <= 55);
+    const pool = nearby.length > 0 ? nearby : SIM_CITIES;
+    loc = pool[simCursor % pool.length];
+  } else {
+    loc = SIM_CITIES[simCursor % SIM_CITIES.length];
+  }
   const message = SIM_MESSAGES[simCursor % SIM_MESSAGES.length];
   simCursor += 1;
 

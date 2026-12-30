@@ -50,7 +50,9 @@ export function App() {
         onTogglePlay={() => clock.setSimPlaying((v) => !v)}
         onChangeSpeed={clock.setSimSpeed}
         onScrub={clock.scrubSimUtc}
-        onTriggerDemoPulse={socket.triggerDemoPulse}
+        onTriggerDemoPulse={() =>
+          socket.triggerDemoPulse(clock.simEnabled ? clock.midnightLng : undefined)
+        }
         pulses={socket.pulses}
         onSelectPulse={handleSelectPulse}
         error={socket.lastError}

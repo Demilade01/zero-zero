@@ -16,9 +16,26 @@ export function BroadcastBar({ status, error, onClearError, onSend }: BroadcastB
   const [search, setSearch] = useState('');
   const [message, setMessage] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [isCompact, setIsCompact] = useState(() => window.innerWidth <= 520);
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const lastSubmittedRef = useRef<{ text: string; at: number } | null>(null);
+
+  useEffect(() => {
+    const onResize = () => setIsCompact(window.innerWidth <= 520);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Restore draft text if server immediately rejects a submission (e.g. rate limit)
+  useEffect(() => {
+    if (!error || !lastSubmittedRef.current) return;
+    if (Date.now() - lastSubmittedRef.current.at < 2000 && message.length === 0) {
+      setMessage(lastSubmittedRef.current.text);
+      lastSubmittedRef.current = null;
+    }
+  }, [error, message.length]);
 
   useEffect(() => {
     if (pickerOpen) {
@@ -80,6 +97,7 @@ export function BroadcastBar({ status, error, onClearError, onSend }: BroadcastB
       message: trimmed,
     });
     if (ok) {
+      lastSubmittedRef.current = { text: trimmed, at: Date.now() };
       setMessage('');
     }
   };
@@ -261,7 +279,7 @@ export function BroadcastBar({ status, error, onClearError, onSend }: BroadcastB
             if (localError) setLocalError(null);
             if (error) onClearError();
           }}
-          placeholder="Drop a transmission for 2027..."
+          placeholder={isCompact ? 'Transmit for 2027...' : 'Drop a transmission for 2027...'}
           aria-label="Broadcast message for 2027"
           style={{
             flex: 1,
