@@ -54,15 +54,8 @@ export function TelemetryBar({
         : 'zz-dot zz-dot-offline';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
-      <div
-        className="zz-panel"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'stretch',
-          height: '34px',
-        }}
-      >
+    <div className="zz-telemetry-wrap">
+      <div className="zz-panel zz-telemetry-strip">
         <div
           className="zz-tabular"
           style={{
@@ -140,7 +133,7 @@ export function TelemetryBar({
         <div
           className="zz-panel"
           style={{
-            width: 'min(360px, calc(100vw - 24px))',
+            width: 'min(360px, 100%)',
             padding: '10px 12px',
             display: 'flex',
             flexDirection: 'column',

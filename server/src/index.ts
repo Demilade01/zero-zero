@@ -77,7 +77,10 @@ app.post('/api/simulate-pulse', (req, res) => {
     return;
   }
 
-  const pulse = store.add(buildDemoPulseInput());
+  const rawLng = typeof req.query.lng === 'string' ? Number(req.query.lng) : undefined;
+  const nearLng = typeof rawLng === 'number' && Number.isFinite(rawLng) ? rawLng : undefined;
+
+  const pulse = store.add(buildDemoPulseInput(nearLng));
   broadcast({ type: 'NEW_PULSE', pulse });
   res.status(201).json({ pulse });
 });

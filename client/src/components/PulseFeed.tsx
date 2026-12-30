@@ -17,7 +17,7 @@ function formatAge(timestamp: number, now: number): string {
 }
 
 export function PulseFeed({ pulses, onSelectPulse }: PulseFeedProps) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => window.innerWidth > 900);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -28,15 +28,7 @@ export function PulseFeed({ pulses, onSelectPulse }: PulseFeedProps) {
   const recent = pulses.slice(-5).reverse();
 
   return (
-    <aside
-      className="zz-panel"
-      aria-label="Live transmission feed"
-      style={{
-        width: 'min(300px, 100%)',
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <aside className="zz-panel zz-feed-panel" aria-label="Live transmission feed">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

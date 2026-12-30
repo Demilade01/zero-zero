@@ -61,14 +61,7 @@ export function HudOverlay(props: HudOverlayProps) {
       <div className="zz-hud-bottom">
         <PulseFeed pulses={props.pulses} onSelectPulse={props.onSelectPulse} />
 
-        <div
-          style={{
-            flex: 1,
-            display: 'flex',
-            justifyContent: 'center',
-            pointerEvents: 'none',
-          }}
-        >
+        <div className="zz-broadcast-slot">
           <BroadcastBar
             status={props.status}
             error={props.error}
@@ -76,17 +69,6 @@ export function HudOverlay(props: HudOverlayProps) {
             onSend={props.onSendPulse}
           />
         </div>
-
-        {/* Spacer balancing PulseFeed on wide viewports so BroadcastBar centers cleanly */}
-        <div
-          aria-hidden="true"
-          style={{
-            width: '300px',
-            display: 'block',
-            flexShrink: 0,
-          }}
-          className="zz-desktop-spacer"
-        />
       </div>
     </div>
   );
