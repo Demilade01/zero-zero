@@ -105,18 +105,29 @@ export function usePulseSocket() {
 
   useEffect(() => {
     unmountedRef.current = false;
-    connect();
+    // Defer connection by one macrotask so React 18 StrictMode's synchronous
+    // mount -> unmount -> remount never aborts a half-open WS handshake.
+    const initialTimer = window.setTimeout(() => {
+      if (!unmountedRef.current) {
+        connect();
+      }
+    }, 0);
 
     return () => {
       unmountedRef.current = true;
+      window.clearTimeout(initialTimer);
       if (reconnectTimerRef.current !== null) {
         window.clearTimeout(reconnectTimerRef.current);
       }
       if (errorTimerRef.current !== null) {
         window.clearTimeout(errorTimerRef.current);
       }
-      if (socketRef.current) {
-        socketRef.current.close();
+      const existing = socketRef.current;
+      socketRef.current = null;
+      if (existing && existing.readyState === WebSocket.OPEN) {
+        existing.close();
+      } else if (existing && existing.readyState === WebSocket.CONNECTING) {
+        existing.onopen = () => existing.close();
       }
     };
   }, [connect]);
