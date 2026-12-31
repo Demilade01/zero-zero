@@ -1,12 +1,14 @@
 import type { ConnectionStatus, Pulse, SubmitPulsePayload } from '@shared/types';
-import type { NextZoneInfo, SimSpeed } from '../hooks/useMidnightClock';
+import type { MidnightCrossing, NextZoneInfo, SimSpeed } from '../hooks/useMidnightClock';
 import { CountdownPanel } from './CountdownPanel';
 import { TelemetryBar } from './TelemetryBar';
 import { PulseFeed } from './PulseFeed';
 import { BroadcastBar } from './BroadcastBar';
+import { MidnightBanner } from './MidnightBanner';
 
 interface HudOverlayProps {
   nextZone: NextZoneInfo;
+  crossing: MidnightCrossing | null;
   lockToWave: boolean;
   onToggleLock: () => void;
   progressPercent: number;
@@ -14,6 +16,8 @@ interface HudOverlayProps {
   totalZones: number;
   onlineCount: number;
   status: ConnectionStatus;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   simEnabled: boolean;
   simPlaying: boolean;
   simSpeed: SimSpeed;
@@ -33,6 +37,8 @@ interface HudOverlayProps {
 export function HudOverlay(props: HudOverlayProps) {
   return (
     <div className="zz-hud">
+      <MidnightBanner crossing={props.crossing} />
+
       <div className="zz-hud-top">
         <CountdownPanel
           nextZone={props.nextZone}
@@ -46,6 +52,8 @@ export function HudOverlay(props: HudOverlayProps) {
           totalZones={props.totalZones}
           onlineCount={props.onlineCount}
           status={props.status}
+          soundEnabled={props.soundEnabled}
+          onToggleSound={props.onToggleSound}
           simEnabled={props.simEnabled}
           simPlaying={props.simPlaying}
           simSpeed={props.simSpeed}
