@@ -30,7 +30,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 2000,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -41,14 +41,10 @@ export default defineConfig({
           if (
             id.includes('react-globe.gl') ||
             id.includes('globe.gl') ||
-            id.includes('three-globe') ||
-            id.includes('three-render-objects') ||
+            id.includes('three') ||
             id.includes('d3-')
           ) {
-            return 'vendor-globe';
-          }
-          if (id.includes('three')) {
-            return 'vendor-three';
+            return 'vendor-3d';
           }
           if (id.includes('react') || id.includes('@radix-ui')) {
             return 'vendor-react';
