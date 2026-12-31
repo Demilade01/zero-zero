@@ -64,6 +64,22 @@ describe('clientEventSchema', () => {
 });
 
 describe('RateLimiter', () => {
+  it('allows maxHits per sliding window and does not count checks that only peek', () => {
+    const limiter = new RateLimiter(10_000, 2);
+    try {
+      const t0 = 1_000_000;
+      assert.equal(limiter.retryAfterMs('ip', t0), 0);
+      assert.equal(limiter.check('ip', t0).allowed, true);
+      assert.equal(limiter.check('ip', t0 + 4_000).allowed, true);
+      assert.deepEqual(limiter.check('ip', t0 + 5_000), { allowed: false, retryAfterMs: 5_000 });
+      // Oldest hit has expired, the second has not
+      assert.equal(limiter.check('ip', t0 + 10_000).allowed, true);
+      assert.deepEqual(limiter.check('ip', t0 + 10_000), { allowed: false, retryAfterMs: 4_000 });
+    } finally {
+      limiter.dispose();
+    }
+  });
+
   it('enforces window per key and resets once window elapses', () => {
     const limiter = new RateLimiter(10_000);
     try {

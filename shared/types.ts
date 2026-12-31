@@ -13,6 +13,8 @@ export const TOTAL_ZONES = MAX_UTC_OFFSET - MIN_UTC_OFFSET + 1; // 27
 
 export const MAX_MESSAGE_LENGTH = 140;
 export const RATE_LIMIT_MS = 10_000;
+/** Max transmissions per IP per window, across all devices (leaves room for shared Wi-Fi). */
+export const MAX_PULSES_PER_IP = 5;
 
 export const MIN_USERNAME_LENGTH = 3;
 export const MAX_USERNAME_LENGTH = 20;

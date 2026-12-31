@@ -92,33 +92,45 @@ export const clientEventSchema = z.discriminatedUnion('type', [
 ]);
 
 export class RateLimiter {
-  private lastSeen = new Map<string, number>();
+  private hits = new Map<string, number[]>();
   private readonly windowMs: number;
+  private readonly maxHits: number;
   private cleanupTimer: NodeJS.Timeout;
 
-  constructor(windowMs: number = RATE_LIMIT_MS) {
+  constructor(windowMs: number = RATE_LIMIT_MS, maxHits: number = 1) {
     this.windowMs = windowMs;
+    this.maxHits = maxHits;
     this.cleanupTimer = setInterval(() => this.prune(), 60_000);
     this.cleanupTimer.unref();
   }
 
   public check(key: string, now: number = Date.now()): { allowed: boolean; retryAfterMs: number } {
-    const prev = this.lastSeen.get(key);
-    if (prev !== undefined) {
-      const elapsed = now - prev;
-      if (elapsed < this.windowMs) {
-        return { allowed: false, retryAfterMs: this.windowMs - elapsed };
-      }
-    }
-    this.lastSeen.set(key, now);
+    const retryAfterMs = this.retryAfterMs(key, now);
+    if (retryAfterMs > 0) return { allowed: false, retryAfterMs };
+    this.record(key, now);
     return { allowed: true, retryAfterMs: 0 };
   }
 
+  /** Time until `key` may act again (0 if allowed now), without using up a slot. */
+  public retryAfterMs(key: string, now: number = Date.now()): number {
+    const recent = this.recentHits(key, now);
+    if (recent.length < this.maxHits) return 0;
+    return this.windowMs - (now - recent[recent.length - this.maxHits]);
+  }
+
+  public record(key: string, now: number = Date.now()): void {
+    this.hits.set(key, [...this.recentHits(key, now), now]);
+  }
+
+  private recentHits(key: string, now: number): number[] {
+    return (this.hits.get(key) ?? []).filter((ts) => now - ts < this.windowMs);
+  }
+
   private prune(): void {
-    const cutoff = Date.now() - this.windowMs * 2;
-    for (const [key, ts] of this.lastSeen.entries()) {
-      if (ts < cutoff) {
-        this.lastSeen.delete(key);
+    const now = Date.now();
+    for (const key of this.hits.keys()) {
+      if (this.recentHits(key, now).length === 0) {
+        this.hits.delete(key);
       }
     }
   }

@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import WebSocket from 'ws';
-import { WS_CLOSE_DISPLACED, type ServerEvent } from '../../../shared/types.js';
+import { MAX_PULSES_PER_IP, WS_CLOSE_DISPLACED, type ServerEvent } from '../../../shared/types.js';
 import { createAppServer } from '../app.js';
 
 function nextMessage(ws: WebSocket, predicate?: (e: ServerEvent) => boolean): Promise<ServerEvent> {
@@ -155,6 +155,43 @@ describe('HTTP & WebSocket server integration', () => {
     assert.equal(simEvent.pulse.isSimulated, true);
 
     ws.close();
+  });
+
+  it('caps transmissions per IP even when the client rotates deviceId', async () => {
+    const isolated = createAppServer({ serveStatic: false, rateLimitMs: 10_000 });
+    await new Promise<void>((resolve) => {
+      isolated.server.listen(0, '127.0.0.1', () => resolve());
+    });
+    const { port } = isolated.server.address() as AddressInfo;
+
+    try {
+      const results: string[] = [];
+      for (let i = 0; i < MAX_PULSES_PER_IP + 2; i++) {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?deviceId=rotating_dev_${i}`);
+        await nextMessage(ws, (e) => e.type === 'INIT_STATE');
+        const claimP = nextMessage(ws, (e) => e.type === 'USERNAME_CLAIMED');
+        ws.send(JSON.stringify({ type: 'CLAIM_USERNAME', payload: { username: `rotator_${i}` } }));
+        await claimP;
+
+        const replyP = nextMessage(ws, (e) => e.type === 'NEW_PULSE' || e.type === 'ERROR');
+        ws.send(
+          JSON.stringify({
+            type: 'SUBMIT_PULSE',
+            payload: { city: 'Tokyo', country: 'Japan', lat: 35.6, lng: 139.6, message: 'Hi' },
+          })
+        );
+        const reply = await replyP;
+        results.push(reply.type === 'ERROR' ? reply.code : reply.type);
+        ws.close();
+      }
+      assert.deepEqual(results, [
+        ...Array<string>(MAX_PULSES_PER_IP).fill('NEW_PULSE'),
+        'RATE_LIMITED',
+        'RATE_LIMITED',
+      ]);
+    } finally {
+      await isolated.close();
+    }
   });
 
   it('displaces older tab on same device and blocks duplicate username from another device', async () => {
