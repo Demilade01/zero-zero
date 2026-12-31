@@ -6,6 +6,7 @@ import { TelemetryBar } from './TelemetryBar';
 import { PulseFeed } from './PulseFeed';
 import { BroadcastBar } from './BroadcastBar';
 import { MidnightBanner } from './MidnightBanner';
+import { GlobeControls } from './GlobeControls';
 
 interface HudOverlayProps {
   nextZone: NextZoneInfo;
@@ -13,6 +14,10 @@ interface HudOverlayProps {
   crossing: MidnightCrossing | null;
   lockToWave: boolean;
   onToggleLock: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onFlyToMe: () => void;
+  showGestureHint: boolean;
   progressPercent: number;
   zonesCompleted: number;
   totalZones: number;
@@ -46,9 +51,26 @@ interface HudOverlayProps {
 }
 
 export function HudOverlay(props: HudOverlayProps) {
+  const isTouch = typeof window !== 'undefined' && 'ontouchstart' in window;
+
   return (
     <div className="zz-hud">
       <MidnightBanner crossing={props.crossing} />
+
+      <GlobeControls
+        lockToWave={props.lockToWave}
+        userCity={props.localZone.city}
+        onZoomIn={props.onZoomIn}
+        onZoomOut={props.onZoomOut}
+        onToggleLock={props.onToggleLock}
+        onFlyToMe={props.onFlyToMe}
+      />
+
+      {props.showGestureHint && (
+        <div className="zz-gesture-hint" aria-hidden="true">
+          {isTouch ? 'DRAG TO ORBIT · PINCH TO ZOOM' : 'DRAG TO ORBIT · SCROLL TO ZOOM'}
+        </div>
+      )}
 
       <div className="zz-hud-top">
         <CountdownPanel

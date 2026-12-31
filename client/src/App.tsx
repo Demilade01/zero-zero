@@ -61,6 +61,7 @@ export function App() {
   const [lockToWave, setLockToWave] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [globeTheme, setGlobeTheme] = useState<GlobeTheme>(readInitialTheme);
+  const [showGestureHint, setShowGestureHint] = useState(true);
   const [gpsLocationOverride, setGpsLocationOverride] = useState<
     (UserLocationHint & { lat: number; lng: number }) | null
   >(null);
@@ -189,15 +190,33 @@ export function App() {
 
   const handleUserInteract = useCallback(() => {
     setLockToWave(false);
+    setShowGestureHint(false);
   }, []);
+
+  const handleZoomIn = useCallback(() => {
+    setShowGestureHint(false);
+    globeRef.current?.zoomBy(0.75);
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    setShowGestureHint(false);
+    globeRef.current?.zoomBy(1.32);
+  }, []);
+
+  const handleFlyToMe = useCallback(() => {
+    setLockToWave(false);
+    setShowGestureHint(false);
+    globeRef.current?.flyTo(userLocation.lat, userLocation.lng);
+  }, [userLocation.lat, userLocation.lng]);
 
   const handleSelectPulse = useCallback((pulse: Pulse) => {
     setLockToWave(false);
+    setShowGestureHint(false);
     globeRef.current?.flyTo(pulse.lat, pulse.lng, 1.6);
   }, []);
 
   return (
-    <main style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>
+    <main style={{ width: '100vw', height: '100dvh', position: 'relative', overflow: 'hidden' }}>
       <Suspense fallback={<GlobeFallback />}>
         <GlobeCanvas
           ref={globeRef}
@@ -205,6 +224,7 @@ export function App() {
           midnightLng={clock.midnightLng}
           crossing={clock.crossing}
           globeTheme={globeTheme}
+          soundEnabled={soundEnabled}
           pulses={socket.pulses}
           latestIncoming={socket.latestIncoming}
           lockToWave={lockToWave}
@@ -218,6 +238,10 @@ export function App() {
         crossing={clock.crossing}
         lockToWave={lockToWave}
         onToggleLock={() => setLockToWave((v) => !v)}
+        onZoomIn={handleZoomIn}
+        onZoomOut={handleZoomOut}
+        onFlyToMe={handleFlyToMe}
+        showGestureHint={showGestureHint}
         progressPercent={clock.progressPercent}
         zonesCompleted={clock.zonesCompleted}
         totalZones={clock.totalZones}

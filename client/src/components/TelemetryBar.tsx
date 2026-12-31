@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import {
+  Cross2Icon,
+  MixerHorizontalIcon,
   PauseIcon,
   PlayIcon,
   SpeakerLoudIcon,
@@ -69,6 +72,8 @@ export function TelemetryBar({
   onTriggerDemoPulse,
   onTriggerFireworks,
 }: TelemetryBarProps) {
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
+
   const dotClass =
     status === 'LIVE'
       ? 'zz-dot zz-dot-live'
@@ -84,8 +89,8 @@ export function TelemetryBar({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '8px',
-            padding: '0 12px',
+            gap: '7px',
+            padding: '0 11px',
             fontSize: '11px',
             letterSpacing: '0.06em',
             color: 'var(--zz-ink-2)',
@@ -106,7 +111,7 @@ export function TelemetryBar({
             display: 'flex',
             alignItems: 'center',
             gap: '7px',
-            padding: '0 12px',
+            padding: '0 11px',
             fontSize: '11px',
             letterSpacing: '0.06em',
             color: 'var(--zz-ink-2)',
@@ -120,11 +125,12 @@ export function TelemetryBar({
           <span style={{ color: 'var(--zz-ink-1)' }}>{onlineCount}</span>
         </div>
 
+        {/* Desktop inline theme radiogroup */}
         <div
           role="radiogroup"
           aria-label="Orbital globe and site theme"
+          className="zz-desktop-only"
           style={{
-            display: 'inline-flex',
             alignItems: 'stretch',
             borderRight: '1px solid var(--zz-border)',
           }}
@@ -154,8 +160,6 @@ export function TelemetryBar({
                   letterSpacing: '0.08em',
                   textTransform: 'uppercase',
                   cursor: 'pointer',
-                  transition:
-                    'background-color var(--zz-dur) var(--zz-ease), color var(--zz-dur) var(--zz-ease)',
                 }}
               >
                 {opt.label}
@@ -174,7 +178,7 @@ export function TelemetryBar({
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '0 10px',
+            padding: '0 11px',
             border: 'none',
             borderRight: '1px solid var(--zz-border)',
             background: soundEnabled ? 'var(--zz-surface-elevated)' : 'transparent',
@@ -182,15 +186,16 @@ export function TelemetryBar({
             cursor: 'pointer',
           }}
         >
-          {soundEnabled ? <SpeakerLoudIcon width={13} height={13} /> : <SpeakerOffIcon width={13} height={13} />}
+          {soundEnabled ? <SpeakerLoudIcon width={14} height={14} /> : <SpeakerOffIcon width={14} height={14} />}
         </button>
 
+        {/* Desktop SIMULATE toggle */}
         <button
           type="button"
           onClick={onToggleSim}
           aria-pressed={simEnabled}
+          className="zz-desktop-only"
           style={{
-            display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
             padding: '0 12px',
@@ -215,7 +220,142 @@ export function TelemetryBar({
           )}
           <span>SIMULATE</span>
         </button>
+
+        {/* Mobile compact CONTROLS drawer trigger */}
+        <button
+          type="button"
+          onClick={() => setMobileControlsOpen((v) => !v)}
+          aria-expanded={mobileControlsOpen}
+          aria-label="Open theme and simulation controls"
+          className="zz-mobile-only"
+          style={{
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            padding: '0 12px',
+            border: 'none',
+            background: mobileControlsOpen || simEnabled ? 'var(--zz-surface-elevated)' : 'transparent',
+            color: mobileControlsOpen || simEnabled ? 'var(--zz-ink-1)' : 'var(--zz-ink-2)',
+            fontFamily: 'var(--zz-font-mono)',
+            fontSize: '10px',
+            fontWeight: 500,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+            borderRadius: '0 2px 2px 0',
+            flex: 1,
+          }}
+        >
+          {simEnabled && (
+            <span
+              className="zz-dot"
+              style={{ backgroundColor: 'var(--zz-signal)' }}
+              aria-hidden="true"
+            />
+          )}
+          {mobileControlsOpen ? (
+            <Cross2Icon width={13} height={13} />
+          ) : (
+            <MixerHorizontalIcon width={13} height={13} />
+          )}
+          <span>{mobileControlsOpen ? 'CLOSE' : 'CONTROLS'}</span>
+        </button>
       </div>
+
+      {/* Mobile collapsible controls drawer (Theme + Simulate toggle) */}
+      {mobileControlsOpen && (
+        <div
+          className="zz-panel zz-mobile-only"
+          style={{
+            width: '100%',
+            padding: '10px 12px',
+            flexDirection: 'column',
+            gap: '10px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+            }}
+          >
+            <span
+              className="zz-tabular"
+              style={{ fontSize: '10px', letterSpacing: '0.1em', color: 'var(--zz-ink-3)' }}
+            >
+              SURFACE
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Mobile globe theme"
+              style={{
+                display: 'inline-flex',
+                border: '1px solid var(--zz-border)',
+                borderRadius: 'var(--zz-radius)',
+                overflow: 'hidden',
+              }}
+            >
+              {THEME_OPTIONS.map((opt, idx) => {
+                const active = globeTheme === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onChangeTheme(opt.value)}
+                    style={{
+                      padding: '6px 10px',
+                      border: 'none',
+                      borderRight: idx < THEME_OPTIONS.length - 1 ? '1px solid var(--zz-border)' : 'none',
+                      background: active ? 'var(--zz-btn-inv-bg)' : 'transparent',
+                      color: active ? 'var(--zz-btn-inv-fg)' : 'var(--zz-ink-2)',
+                      fontFamily: 'var(--zz-font-mono)',
+                      fontSize: '10px',
+                      fontWeight: 500,
+                      letterSpacing: '0.08em',
+                      textTransform: 'uppercase',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              paddingTop: '8px',
+              borderTop: '1px solid var(--zz-border)',
+            }}
+          >
+            <button
+              type="button"
+              className={`zz-btn ${simEnabled ? 'zz-btn-inverted' : ''}`}
+              onClick={onToggleSim}
+              style={{ flex: 1, padding: '8px 10px' }}
+            >
+              {simEnabled ? 'EXIT SIMULATE' : 'TIME SCRUBBER'}
+            </button>
+            <button
+              type="button"
+              className="zz-btn zz-btn-invert-hover"
+              onClick={onTriggerFireworks}
+              style={{ padding: '8px 12px' }}
+            >
+              FIREWORKS
+            </button>
+          </div>
+        </div>
+      )}
 
       {simEnabled && (
         <div
@@ -283,7 +423,7 @@ export function TelemetryBar({
                 type="button"
                 className={`zz-btn ${simPlaying ? 'zz-btn-inverted' : ''}`}
                 onClick={onTogglePlay}
-                style={{ padding: '4px 8px' }}
+                style={{ padding: '6px 10px' }}
                 aria-label={simPlaying ? 'Pause simulation' : 'Play simulation'}
               >
                 {simPlaying ? <PauseIcon width={12} height={12} /> : <PlayIcon width={12} height={12} />}
@@ -295,7 +435,7 @@ export function TelemetryBar({
                   type="button"
                   className={`zz-btn ${simSpeed === spd ? 'zz-btn-inverted' : ''}`}
                   onClick={() => onChangeSpeed(spd)}
-                  style={{ padding: '4px 7px', fontSize: '10px' }}
+                  style={{ padding: '6px 8px', fontSize: '10px' }}
                 >
                   {spd}x
                 </button>
@@ -307,7 +447,7 @@ export function TelemetryBar({
                 type="button"
                 className="zz-btn zz-btn-invert-hover"
                 onClick={onTriggerFireworks}
-                style={{ padding: '4px 8px', fontSize: '10px' }}
+                style={{ padding: '6px 8px', fontSize: '10px' }}
               >
                 <span>FIREWORKS</span>
               </button>
@@ -316,10 +456,10 @@ export function TelemetryBar({
                 type="button"
                 className="zz-btn zz-btn-invert-hover"
                 onClick={onTriggerDemoPulse}
-                style={{ padding: '4px 8px', fontSize: '10px' }}
+                style={{ padding: '6px 8px', fontSize: '10px' }}
               >
                 <SymbolIcon width={11} height={11} />
-                <span>DEMO PULSE</span>
+                <span>DEMO</span>
               </button>
             </div>
           </div>

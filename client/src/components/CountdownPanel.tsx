@@ -40,17 +40,7 @@ export function CountdownPanel({
       : `${localZone.city} (${localZone.label}): ${localZone.formattedCountdown}`;
 
   return (
-    <section
-      className="zz-panel"
-      aria-label="Midnight countdown"
-      style={{
-        padding: '12px 14px',
-        minWidth: '264px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-      }}
-    >
+    <section className="zz-panel zz-countdown-panel" aria-label="Midnight countdown">
       <div
         style={{
           display: 'flex',
@@ -112,18 +102,7 @@ export function CountdownPanel({
         </div>
       </div>
 
-      <div
-        className="zz-tabular"
-        style={{
-          fontSize: '36px',
-          fontWeight: 400,
-          lineHeight: 1,
-          letterSpacing: '-0.02em',
-          color: 'var(--zz-ink-1)',
-        }}
-      >
-        {bigDigits}
-      </div>
+      <div className="zz-tabular zz-countdown-digits">{bigDigits}</div>
 
       <div
         className="zz-tabular"
@@ -152,7 +131,7 @@ export function CountdownPanel({
         {secondaryLine}
       </div>
 
-      <div style={{ paddingTop: '2px' }}>
+      <div className="zz-countdown-desktop-lock" style={{ paddingTop: '2px' }}>
         <button
           type="button"
           className={`zz-btn ${lockToWave ? 'zz-btn-inverted' : 'zz-btn-invert-hover'}`}
