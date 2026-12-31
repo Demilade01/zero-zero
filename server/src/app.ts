@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -5,11 +6,16 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { WebSocketServer, WebSocket } from 'ws';
-import type { DetectedLocation, ServerEvent } from '../../shared/types.js';
+import {
+  WS_CLOSE_DISPLACED,
+  type DetectedLocation,
+  type ServerEvent,
+} from '../../shared/types.js';
 import { PulseStore } from './store.js';
-import { RateLimiter, clientEventSchema } from './validation.js';
+import { RateLimiter, clientEventSchema, deviceIdSchema } from './validation.js';
 import { buildDemoPulseInput, startBackgroundSimulator } from './simulator.js';
 import { resolveIpLocation } from './geoip.js';
+import { SessionRegistry } from './sessions.js';
 
 export interface AppServerOptions {
   enableSimulator?: boolean;
@@ -18,11 +24,13 @@ export interface AppServerOptions {
   serveStatic?: boolean;
   persistPath?: string;
   seedSamplePulses?: boolean;
+  handleGraceMs?: number;
 }
 
 interface TrackedSocket extends WebSocket {
   isAlive: boolean;
   clientIp: string;
+  deviceId: string;
   ipLocation: DetectedLocation | null;
 }
 
@@ -34,6 +42,20 @@ function getClientIp(req: http.IncomingMessage): string {
   return req.socket.remoteAddress ?? 'unknown';
 }
 
+function getDeviceId(req: http.IncomingMessage): string {
+  try {
+    const url = new URL(req.url ?? '/ws', 'http://localhost');
+    const raw = url.searchParams.get('deviceId');
+    if (raw) {
+      const parsed = deviceIdSchema.safeParse(raw);
+      if (parsed.success) return parsed.data;
+    }
+  } catch {
+    // fallback to ephemeral UUID
+  }
+  return crypto.randomUUID();
+}
+
 export function createAppServer(options: AppServerOptions = {}) {
   const {
     enableSimulator = false,
@@ -42,6 +64,7 @@ export function createAppServer(options: AppServerOptions = {}) {
     serveStatic = true,
     persistPath,
     seedSamplePulses = true,
+    handleGraceMs,
   } = options;
 
   const app = express();
@@ -52,6 +75,7 @@ export function createAppServer(options: AppServerOptions = {}) {
   const wss = new WebSocketServer({ server, path: '/ws' });
 
   const store = new PulseStore(persistPath, { seed: seedSamplePulses });
+  const sessions = new SessionRegistry<TrackedSocket>(handleGraceMs);
   const rateLimiter = new RateLimiter(rateLimitMs);
   const simRateLimiter = new RateLimiter(simRateLimitMs);
 
@@ -71,13 +95,13 @@ export function createAppServer(options: AppServerOptions = {}) {
   }
 
   function broadcastPresence(): void {
-    broadcast({ type: 'PRESENCE', onlineCount: wss.clients.size });
+    broadcast({ type: 'PRESENCE', onlineCount: sessions.activeCount() });
   }
 
   app.get('/health', (_req, res) => {
     res.json({
       status: 'ok',
-      onlineCount: wss.clients.size,
+      onlineCount: sessions.activeCount(),
       pulseCount: store.count(),
       serverTime: Date.now(),
     });
@@ -107,7 +131,17 @@ export function createAppServer(options: AppServerOptions = {}) {
     const ws = rawSocket as TrackedSocket;
     ws.isAlive = true;
     ws.clientIp = getClientIp(req);
+    ws.deviceId = getDeviceId(req);
     ws.ipLocation = resolveIpLocation(req, ws.clientIp);
+
+    const { displacedSocket, restoredUsername } = sessions.registerConnection(ws.deviceId, ws);
+    if (displacedSocket && displacedSocket !== ws) {
+      sendEvent(displacedSocket, {
+        type: 'SESSION_DISPLACED',
+        reason: 'Session moved to another tab on this device.',
+      });
+      displacedSocket.close(WS_CLOSE_DISPLACED, 'Session displaced');
+    }
 
     ws.on('pong', () => {
       ws.isAlive = true;
@@ -116,9 +150,10 @@ export function createAppServer(options: AppServerOptions = {}) {
     sendEvent(ws, {
       type: 'INIT_STATE',
       serverTime: Date.now(),
-      onlineCount: wss.clients.size,
+      onlineCount: sessions.activeCount(),
       pulses: store.getAll(),
       detectedLocation: ws.ipLocation,
+      username: restoredUsername,
     });
 
     broadcastPresence();
@@ -139,15 +174,52 @@ export function createAppServer(options: AppServerOptions = {}) {
       const parsed = clientEventSchema.safeParse(parsedJson);
       if (!parsed.success) {
         const firstIssue = parsed.error.issues[0]?.message ?? 'Invalid transmission.';
+        const isClaim =
+          typeof parsedJson === 'object' &&
+          parsedJson !== null &&
+          (parsedJson as { type?: unknown }).type === 'CLAIM_USERNAME';
         sendEvent(ws, {
           type: 'ERROR',
-          code: 'INVALID_PAYLOAD',
+          code: isClaim ? 'USERNAME_INVALID' : 'INVALID_PAYLOAD',
           message: firstIssue,
         });
         return;
       }
 
-      const limit = rateLimiter.check(ws.clientIp);
+      const event = parsed.data;
+
+      if (event.type === 'CLAIM_USERNAME') {
+        const result = sessions.claim(ws.deviceId, event.payload.username);
+        if (!result.ok) {
+          sendEvent(ws, {
+            type: 'ERROR',
+            code: result.code,
+            message: result.message,
+          });
+          return;
+        }
+        sendEvent(ws, { type: 'USERNAME_CLAIMED', username: result.username });
+        return;
+      }
+
+      if (event.type === 'RELEASE_USERNAME') {
+        sessions.release(ws.deviceId);
+        sendEvent(ws, { type: 'USERNAME_CLAIMED', username: null });
+        return;
+      }
+
+      // SUBMIT_PULSE requires a claimed username for this device
+      const claimedUsername = sessions.getUsername(ws.deviceId);
+      if (!claimedUsername) {
+        sendEvent(ws, {
+          type: 'ERROR',
+          code: 'USERNAME_REQUIRED',
+          message: 'Claim a @username before sending a transmission.',
+        });
+        return;
+      }
+
+      const limit = rateLimiter.check(`${ws.clientIp}:${ws.deviceId}`);
       if (!limit.allowed) {
         const waitSec = Math.max(1, Math.ceil(limit.retryAfterMs / 1000));
         sendEvent(ws, {
@@ -159,13 +231,11 @@ export function createAppServer(options: AppServerOptions = {}) {
         return;
       }
 
-      const { payload } = parsed.data;
-      // Hybrid location enforcement:
-      // 1. Exact browser GPS coordinates when user opted in
-      // 2. Server-resolved IP location (overrides client coords so cities can't be spoofed)
-      // 3. Localhost/private IP fallback to client timezone-detected city
+      const { payload } = event;
+      // Hybrid location enforcement + server-verified username
       const pulseInput = payload.gps
         ? {
+            username: claimedUsername,
             city: payload.city,
             country: payload.country,
             lat: payload.gps.lat,
@@ -175,6 +245,7 @@ export function createAppServer(options: AppServerOptions = {}) {
           }
         : ws.ipLocation
           ? {
+              username: claimedUsername,
               city: ws.ipLocation.city,
               country: ws.ipLocation.country,
               lat: ws.ipLocation.lat,
@@ -183,6 +254,7 @@ export function createAppServer(options: AppServerOptions = {}) {
               locationSource: 'ip' as const,
             }
           : {
+              username: claimedUsername,
               city: payload.city,
               country: payload.country,
               lat: payload.lat,
@@ -196,7 +268,9 @@ export function createAppServer(options: AppServerOptions = {}) {
     });
 
     ws.on('close', () => {
-      broadcastPresence();
+      if (sessions.unregisterConnection(ws.deviceId, ws)) {
+        broadcastPresence();
+      }
     });
 
     ws.on('error', () => {
@@ -243,6 +317,7 @@ export function createAppServer(options: AppServerOptions = {}) {
     clearInterval(heartbeat);
     stopSimulator();
     store.flush();
+    sessions.dispose();
     rateLimiter.dispose();
     simRateLimiter.dispose();
     for (const client of wss.clients) {
@@ -252,5 +327,5 @@ export function createAppServer(options: AppServerOptions = {}) {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
-  return { app, server, wss, store, close };
+  return { app, server, wss, store, sessions, close };
 }

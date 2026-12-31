@@ -104,12 +104,29 @@ export function PulseFeed({ pulses, onSelectPulse }: PulseFeedProps) {
                     className="zz-tabular"
                     style={{
                       fontSize: '10px',
-                      letterSpacing: '0.06em',
-                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
                       color: 'var(--zz-ink-2)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    [{pulse.city}]
+                    {pulse.username ? (
+                      <>
+                        <span style={{ color: 'var(--zz-ink-1)' }}>@{pulse.username}</span>
+                        <span
+                          style={{
+                            color: 'var(--zz-ink-3)',
+                            textTransform: 'uppercase',
+                            marginLeft: '5px',
+                          }}
+                        >
+                          · {pulse.city}
+                        </span>
+                      </>
+                    ) : (
+                      <span style={{ textTransform: 'uppercase' }}>[{pulse.city}]</span>
+                    )}
                   </span>
                   <span
                     className="zz-tabular"

@@ -39,6 +39,7 @@ interface ActiveRing {
 
 interface ActiveCallout {
   id: string;
+  username?: string;
   city: string;
   message: string;
   lat: number;
@@ -264,6 +265,7 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
         ...prev.filter((c) => c.expiresAt > now && c.id !== latestIncoming.id),
         {
           id: latestIncoming.id,
+          username: latestIncoming.username,
           city: latestIncoming.city,
           message: latestIncoming.message,
           lat: latestIncoming.lat,
@@ -450,7 +452,9 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
           el.className = 'zz-globe-tag';
           const citySpan = document.createElement('span');
           citySpan.className = 'zz-globe-tag-city';
-          citySpan.textContent = item.city;
+          citySpan.textContent = item.username
+            ? `@${item.username} · ${item.city}`
+            : item.city;
           el.appendChild(citySpan);
           const msgSpan = document.createElement('span');
           msgSpan.textContent = item.message;

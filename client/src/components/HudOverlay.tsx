@@ -34,8 +34,12 @@ interface HudOverlayProps {
   pulses: Pulse[];
   onSelectPulse: (pulse: Pulse) => void;
   detectedLocation: DetectedLocation | null;
+  username: string | null;
   error: string | null;
   onClearError: () => void;
+  onClaimUsername: (username: string) => boolean;
+  onReleaseUsername: () => boolean;
+  onReclaimSession: () => void;
   onSendPulse: (payload: SubmitPulsePayload) => boolean;
 }
 
@@ -81,8 +85,12 @@ export function HudOverlay(props: HudOverlayProps) {
           <BroadcastBar
             status={props.status}
             detectedLocation={props.detectedLocation}
+            username={props.username}
             error={props.error}
             onClearError={props.onClearError}
+            onClaimUsername={props.onClaimUsername}
+            onReleaseUsername={props.onReleaseUsername}
+            onReclaimSession={props.onReclaimSession}
             onSend={props.onSendPulse}
           />
         </div>

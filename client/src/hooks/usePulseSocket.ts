@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  ClientEvent,
-  ConnectionStatus,
-  DetectedLocation,
-  Pulse,
-  ServerEvent,
-  SubmitPulsePayload,
+import {
+  WS_CLOSE_DISPLACED,
+  type ClientEvent,
+  type ConnectionStatus,
+  type DetectedLocation,
+  type Pulse,
+  type ServerEvent,
+  type SubmitPulsePayload,
 } from '@shared/types';
+import { getOrCreateDeviceId } from '../lib/device';
 
 const BACKOFF_STEPS_MS = [1000, 2000, 4000, 8000, 15000];
 
-function buildWsUrl(): string {
+function buildWsUrl(deviceId: string): string {
+  const qs = `?deviceId=${encodeURIComponent(deviceId)}`;
   // In Vite dev, connect directly to the local Express/ws port to bypass Vite's
   // http-proxy WS tunnel (which logs ECONNABORTED on Windows during tab reloads).
   if (import.meta.env.DEV) {
-    return `ws://${window.location.hostname}:3001/ws`;
+    return `ws://${window.location.hostname}:3001/ws${qs}`;
   }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${window.location.host}/ws`;
+  return `${protocol}//${window.location.host}/ws${qs}`;
 }
 
 export function usePulseSocket() {
@@ -26,11 +29,14 @@ export function usePulseSocket() {
   const [pulses, setPulses] = useState<Pulse[]>([]);
   const [serverTimeOffset, setServerTimeOffset] = useState<number>(0);
   const [detectedLocation, setDetectedLocation] = useState<DetectedLocation | null>(null);
+  const [username, setUsername] = useState<string | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [latestIncoming, setLatestIncoming] = useState<Pulse | null>(null);
 
+  const deviceIdRef = useRef<string>(getOrCreateDeviceId());
   const socketRef = useRef<WebSocket | null>(null);
   const attemptRef = useRef<number>(0);
+  const displacedRef = useRef<boolean>(false);
   const reconnectTimerRef = useRef<number | null>(null);
   const errorTimerRef = useRef<number | null>(null);
   const unmountedRef = useRef<boolean>(false);
@@ -46,10 +52,10 @@ export function usePulseSocket() {
   }, []);
 
   const connect = useCallback(() => {
-    if (unmountedRef.current) return;
+    if (unmountedRef.current || displacedRef.current) return;
 
     try {
-      const ws = new WebSocket(buildWsUrl());
+      const ws = new WebSocket(buildWsUrl(deviceIdRef.current));
       socketRef.current = ws;
 
       ws.onopen = () => {
@@ -76,6 +82,7 @@ export function usePulseSocket() {
             setOnlineCount(msg.onlineCount);
             setPulses(msg.pulses);
             setDetectedLocation(msg.detectedLocation ?? null);
+            setUsername(msg.username ?? null);
             setStatus('LIVE');
             break;
           case 'NEW_PULSE':
@@ -89,16 +96,34 @@ export function usePulseSocket() {
           case 'PRESENCE':
             setOnlineCount(msg.onlineCount);
             break;
+          case 'USERNAME_CLAIMED':
+            setUsername(msg.username);
+            setLastError(null);
+            break;
+          case 'SESSION_DISPLACED':
+            displacedRef.current = true;
+            setStatus('DISPLACED');
+            if (reconnectTimerRef.current !== null) {
+              window.clearTimeout(reconnectTimerRef.current);
+              reconnectTimerRef.current = null;
+            }
+            break;
           case 'ERROR':
             showError(msg.message);
             break;
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         if (socketRef.current !== ws) return;
         socketRef.current = null;
         if (unmountedRef.current) return;
+
+        if (displacedRef.current || ev.code === WS_CLOSE_DISPLACED) {
+          displacedRef.current = true;
+          setStatus('DISPLACED');
+          return;
+        }
 
         const idx = Math.min(attemptRef.current, BACKOFF_STEPS_MS.length - 1);
         const delay = BACKOFF_STEPS_MS[idx];
@@ -121,8 +146,7 @@ export function usePulseSocket() {
 
   useEffect(() => {
     unmountedRef.current = false;
-    // Defer connection by one macrotask so React 18 StrictMode's synchronous
-    // mount -> unmount -> remount never aborts a half-open WS handshake.
+    displacedRef.current = false;
     const initialTimer = window.setTimeout(() => {
       if (!unmountedRef.current) {
         connect();
@@ -148,20 +172,46 @@ export function usePulseSocket() {
     };
   }, [connect]);
 
-  const sendPulse = useCallback(
-    (payload: SubmitPulsePayload): boolean => {
+  const sendEvent = useCallback(
+    (event: ClientEvent): boolean => {
       const ws = socketRef.current;
       if (!ws || ws.readyState !== WebSocket.OPEN) {
-        showError('Connection lost. Reconnecting...');
+        showError(
+          displacedRef.current
+            ? 'Session is active in another tab. Click USE HERE to reconnect.'
+            : 'Connection lost. Reconnecting...'
+        );
         return false;
       }
-
-      const event: ClientEvent = { type: 'SUBMIT_PULSE', payload };
       ws.send(JSON.stringify(event));
       return true;
     },
     [showError]
   );
+
+  const sendPulse = useCallback(
+    (payload: SubmitPulsePayload): boolean => sendEvent({ type: 'SUBMIT_PULSE', payload }),
+    [sendEvent]
+  );
+
+  const claimUsername = useCallback(
+    (rawUsername: string): boolean =>
+      sendEvent({ type: 'CLAIM_USERNAME', payload: { username: rawUsername } }),
+    [sendEvent]
+  );
+
+  const releaseUsername = useCallback(
+    (): boolean => sendEvent({ type: 'RELEASE_USERNAME' }),
+    [sendEvent]
+  );
+
+  const reclaimSession = useCallback(() => {
+    displacedRef.current = false;
+    attemptRef.current = 0;
+    setLastError(null);
+    setStatus('RECONNECTING');
+    connect();
+  }, [connect]);
 
   const triggerDemoPulse = useCallback(
     async (nearLng?: number) => {
@@ -189,8 +239,12 @@ export function usePulseSocket() {
     latestIncoming,
     serverTimeOffset,
     detectedLocation,
+    username,
     lastError,
     sendPulse,
+    claimUsername,
+    releaseUsername,
+    reclaimSession,
     triggerDemoPulse,
     clearError: () => setLastError(null),
   };

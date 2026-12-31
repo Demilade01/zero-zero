@@ -22,7 +22,7 @@ describe('clientEventSchema', () => {
       },
     });
     assert.equal(res.success, true);
-    if (res.success) {
+    if (res.success && res.data.type === 'SUBMIT_PULSE') {
       assert.equal(res.data.payload.city, 'Lagos');
       assert.equal(res.data.payload.message, 'Happy 2027!');
     }
