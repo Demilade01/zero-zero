@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import Globe, { type GlobeMethods } from 'react-globe.gl';
 import * as THREE from 'three';
 import type { Pulse } from '@shared/types';
+import type { MidnightCrossing } from '../hooks/useMidnightClock';
 import {
   classifyZoneState,
   getCountryFeatures,
@@ -18,6 +19,7 @@ export interface GlobeCanvasHandle {
 interface GlobeCanvasProps {
   quantizedOffset: number;
   midnightLng: number;
+  crossing: MidnightCrossing | null;
   pulses: Pulse[];
   latestIncoming: Pulse | null;
   lockToWave: boolean;
@@ -45,7 +47,7 @@ function readToken(name: string): string {
 }
 
 export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(function GlobeCanvas(
-  { quantizedOffset, midnightLng, pulses, latestIncoming, lockToWave, onUserInteract },
+  { quantizedOffset, midnightLng, crossing, pulses, latestIncoming, lockToWave, onUserInteract },
   ref
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -58,6 +60,25 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
   }));
   const [rings, setRings] = useState<ActiveRing[]>([]);
   const [callouts, setCallouts] = useState<ActiveCallout[]>([]);
+  const [waveFlaring, setWaveFlaring] = useState(false);
+
+  // Brief meridian flare + equatorial meridian ring whenever a timezone hits 00:00:00
+  useEffect(() => {
+    if (!crossing) return;
+    setWaveFlaring(true);
+    const now = Date.now();
+    setRings((prev) => [
+      ...prev.filter((r) => r.expiresAt > now),
+      {
+        id: `crossing-${crossing.id}`,
+        lat: 12,
+        lng: crossing.lng,
+        expiresAt: now + 3_500,
+      },
+    ]);
+    const flareTimer = window.setTimeout(() => setWaveFlaring(false), 1200);
+    return () => window.clearTimeout(flareTimer);
+  }, [crossing]);
 
   // Read palette tokens from CSS custom properties once
   const palette = useMemo(
@@ -292,8 +313,8 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
         }}
         pathStroke={(d: object) => {
           const kind = (d as MeridianPath).kind;
-          if (kind === 'wave') return 2.2;
-          if (kind === 'trail') return 5.5;
+          if (kind === 'wave') return waveFlaring ? 4.2 : 2.2;
+          if (kind === 'trail') return waveFlaring ? 10 : 5.5;
           return 0.6;
         }}
         pathTransitionDuration={0}

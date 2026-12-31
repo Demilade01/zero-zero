@@ -7,6 +7,7 @@
     "dev": "concurrently -k -n server,client -c gray,white \"npm.cmd --prefix server run dev\" \"npm.cmd --prefix client run dev\"",
     "build": "npm.cmd --prefix server run build && npm.cmd --prefix client run build",
     "typecheck": "npm.cmd --prefix server run typecheck && npm.cmd --prefix client run typecheck",
+    "test": "npm.cmd --prefix server test",
     "start": "npm.cmd --prefix server run start"
   },
   "devDependencies": {
