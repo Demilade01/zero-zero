@@ -43,6 +43,7 @@ export function resolveIpLocation(
   // 1. Cloudflare or Vercel edge headers
   const edgeCity = readHeader(req, 'cf-ipcity') ?? readHeader(req, 'x-vercel-ip-city');
   const edgeCountry = readHeader(req, 'cf-ipcountry') ?? readHeader(req, 'x-vercel-ip-country');
+  const edgeTimeZone = readHeader(req, 'cf-timezone') ?? readHeader(req, 'x-vercel-ip-timezone');
   const edgeLat = Number(readHeader(req, 'cf-iplatitude') ?? readHeader(req, 'x-vercel-ip-latitude'));
   const edgeLng = Number(
     readHeader(req, 'cf-iplongitude') ?? readHeader(req, 'x-vercel-ip-longitude')
@@ -54,6 +55,7 @@ export function resolveIpLocation(
       country: edgeCountry,
       lat: edgeLat,
       lng: edgeLng,
+      ...(edgeTimeZone ? { timeZone: edgeTimeZone } : {}),
       source: 'ip',
     };
   }
@@ -79,6 +81,7 @@ export function resolveIpLocation(
     country: match.country || 'Unknown',
     lat,
     lng,
+    ...(match.timezone ? { timeZone: match.timezone } : {}),
     source: 'ip',
   };
 }

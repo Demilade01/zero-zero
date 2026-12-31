@@ -20,6 +20,7 @@ interface BroadcastBarProps {
   onClaimUsername: (username: string) => boolean;
   onReleaseUsername: () => boolean;
   onReclaimSession: () => void;
+  onGpsLocated?: (city: string, offsetHours: number) => void;
   onSend: (payload: SubmitPulsePayload) => boolean;
 }
 
@@ -40,6 +41,7 @@ export function BroadcastBar({
   onClaimUsername,
   onReleaseUsername,
   onReclaimSession,
+  onGpsLocated,
   onSend,
 }: BroadcastBarProps) {
   const [fallbackCity] = useState(() => detectUserCity());
@@ -113,6 +115,7 @@ export function BroadcastBar({
           lng: longitude,
           source: 'gps',
         });
+        onGpsLocated?.(nearest.name, nearest.utcOffset);
         setLocating(false);
       },
       (geoErr) => {

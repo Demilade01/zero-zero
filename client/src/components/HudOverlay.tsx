@@ -40,6 +40,7 @@ interface HudOverlayProps {
   onClaimUsername: (username: string) => boolean;
   onReleaseUsername: () => boolean;
   onReclaimSession: () => void;
+  onGpsLocated?: (city: string, offsetHours: number) => void;
   onSendPulse: (payload: SubmitPulsePayload) => boolean;
 }
 
@@ -91,6 +92,7 @@ export function HudOverlay(props: HudOverlayProps) {
             onClaimUsername={props.onClaimUsername}
             onReleaseUsername={props.onReleaseUsername}
             onReclaimSession={props.onReclaimSession}
+            onGpsLocated={props.onGpsLocated}
             onSend={props.onSendPulse}
           />
         </div>

@@ -26,6 +26,7 @@ export interface DetectedLocation {
   country: string;
   lat: number;
   lng: number;
+  timeZone?: string;
   source: 'ip';
 }
 

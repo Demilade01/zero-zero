@@ -225,6 +225,30 @@ export function findNearestCity(lat: number, lng: number): City {
   return best;
 }
 
+/**
+ * Compute exact UTC offset in hours (e.g. +1 for 'Africa/Lagos', +5.5 for 'Asia/Kolkata')
+ * for an IANA timezone at a given Date using built-in Intl APIs.
+ */
+export function getUtcOffsetForTimeZone(timeZone: string, date: Date = new Date()): number | null {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'shortOffset',
+    }).formatToParts(date);
+    const tzPart = parts.find((p) => p.type === 'timeZoneName')?.value;
+    if (!tzPart) return null;
+    if (tzPart === 'GMT' || tzPart === 'UTC') return 0;
+    const match = /^GMT([+-])(\d{1,2})(?::(\d{2}))?$/.exec(tzPart);
+    if (!match) return null;
+    const sign = match[1] === '+' ? 1 : -1;
+    const hours = Number(match[2]);
+    const mins = match[3] ? Number(match[3]) : 0;
+    return sign * (hours + mins / 60);
+  } catch {
+    return null;
+  }
+}
+
 /** Return up to `limit` flagship cities for an integer UTC offset (+14 down to -12). */
 export function getCitiesForOffset(offset: number, limit: number = 3): City[] {
   const repNames = REPRESENTATIVE_CITIES_BY_OFFSET[offset] ?? [];

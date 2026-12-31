@@ -1,9 +1,14 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Pulse } from '@shared/types';
+import { TARGET_NEW_YEAR_UTC, type Pulse } from '@shared/types';
 import type { GlobeCanvasHandle, GlobeTheme } from './components/GlobeCanvas';
 import { HudOverlay } from './components/HudOverlay';
-import { detectUserCity } from './data/cities';
-import { useMidnightClock } from './hooks/useMidnightClock';
+import {
+  CITIES,
+  detectUserCity,
+  findNearestCity,
+  getUtcOffsetForTimeZone,
+} from './data/cities';
+import { useMidnightClock, type UserLocationHint } from './hooks/useMidnightClock';
 import { usePulseSocket } from './hooks/usePulseSocket';
 import { chronometerAudio } from './lib/audio';
 
@@ -55,17 +60,38 @@ export function App() {
   const [lockToWave, setLockToWave] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [globeTheme, setGlobeTheme] = useState<GlobeTheme>(readInitialTheme);
+  const [gpsLocationOverride, setGpsLocationOverride] = useState<UserLocationHint | null>(null);
 
   const socket = usePulseSocket();
 
-  const userLocation = useMemo(() => {
+  const userLocation = useMemo<UserLocationHint>(() => {
+    if (gpsLocationOverride) return gpsLocationOverride;
+
+    const detected = socket.detectedLocation;
+    if (detected) {
+      // 1. Exact IANA timezone offset from server geoip (e.g. 'Africa/Lagos' -> +1)
+      if (detected.timeZone) {
+        const tzOffset = getUtcOffsetForTimeZone(detected.timeZone, new Date(TARGET_NEW_YEAR_UTC));
+        if (tzOffset !== null) {
+          return { city: detected.city, offsetHours: tzOffset };
+        }
+      }
+      // 2. Fallback to matching city or nearest catalog city's real UTC offset
+      const exactCity = CITIES.find(
+        (c) => c.name.toLowerCase() === detected.city.toLowerCase()
+      );
+      const nearest = exactCity ?? findNearestCity(detected.lat, detected.lng);
+      return { city: detected.city, offsetHours: nearest.utcOffset };
+    }
+
+    // 3. Local dev fallback (loopback IP): browser OS timezone + matching city
     const fallback = detectUserCity();
     const offsetHours = -new Date(2027, 0, 1, 0, 0, 0).getTimezoneOffset() / 60;
     return {
-      city: socket.detectedLocation?.city ?? fallback.name,
+      city: fallback.name,
       offsetHours,
     };
-  }, [socket.detectedLocation?.city]);
+  }, [gpsLocationOverride, socket.detectedLocation]);
 
   const clock = useMidnightClock(socket.serverTimeOffset, userLocation);
 
@@ -178,6 +204,7 @@ export function App() {
         onClaimUsername={socket.claimUsername}
         onReleaseUsername={socket.releaseUsername}
         onReclaimSession={socket.reclaimSession}
+        onGpsLocated={(city, offsetHours) => setGpsLocationOverride({ city, offsetHours })}
         onSendPulse={socket.sendPulse}
       />
     </main>
