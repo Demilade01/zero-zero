@@ -23,6 +23,11 @@ export const WS_CLOSE_DISPLACED = 4001;
 
 export type LocationSource = 'gps' | 'ip' | 'tz';
 
+/** Round a GPS coordinate to 0.1 degrees (about 11 km) so a visitor's exact position is never shared. */
+export function coarsenCoord(deg: number): number {
+  return Math.round(deg * 10) / 10;
+}
+
 export interface DetectedLocation {
   city: string;
   country: string;

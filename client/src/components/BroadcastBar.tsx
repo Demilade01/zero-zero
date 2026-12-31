@@ -4,6 +4,7 @@ import {
   MAX_MESSAGE_LENGTH,
   MAX_USERNAME_LENGTH,
   MIN_USERNAME_LENGTH,
+  coarsenCoord,
   type ConnectionStatus,
   type DetectedLocation,
   type LocationSource,
@@ -109,8 +110,8 @@ export function BroadcastBar({
         setGpsLocation({
           city: nearest.name,
           country: nearest.country,
-          lat: latitude,
-          lng: longitude,
+          lat: coarsenCoord(latitude),
+          lng: coarsenCoord(longitude),
           source: 'gps',
         });
         setLocating(false);
@@ -440,11 +441,11 @@ export function BroadcastBar({
             type="button"
             onClick={handleRequestGps}
             disabled={locating}
-            aria-label="Use exact GPS location"
+            aria-label="Use approximate GPS location"
             title={
               activeLocation.source === 'gps'
-                ? `GPS locked (${activeLocation.lat.toFixed(2)}, ${activeLocation.lng.toFixed(2)})`
-                : 'Upgrade to exact GPS location'
+                ? `GPS locked, approximate (${activeLocation.lat.toFixed(1)}, ${activeLocation.lng.toFixed(1)})`
+                : 'Use GPS location (shared at city level only)'
             }
             style={{
               display: 'inline-flex',
