@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Pulse } from '../../shared/types.js';
 
 const MAX_PULSES = 100;
@@ -101,11 +103,85 @@ function seedPulses(): Pulse[] {
     .sort((a, b) => a.timestamp - b.timestamp);
 }
 
+function isValidPulseRecord(value: unknown): value is Pulse {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Record<string, unknown>;
+  return (
+    typeof p.id === 'string' &&
+    typeof p.city === 'string' &&
+    typeof p.country === 'string' &&
+    typeof p.lat === 'number' &&
+    Number.isFinite(p.lat) &&
+    typeof p.lng === 'number' &&
+    Number.isFinite(p.lng) &&
+    typeof p.message === 'string' &&
+    typeof p.timestamp === 'number' &&
+    Number.isFinite(p.timestamp)
+  );
+}
+
 export class PulseStore {
   private buffer: Pulse[];
+  private readonly persistPath?: string;
+  private saveTimer: NodeJS.Timeout | null = null;
+  private dirty = false;
 
-  constructor() {
-    this.buffer = seedPulses();
+  constructor(persistPath?: string) {
+    this.persistPath = persistPath;
+    const loaded = persistPath ? this.loadFromDisk(persistPath) : null;
+    if (loaded && loaded.length > 0) {
+      this.buffer = loaded.slice(-MAX_PULSES);
+    } else {
+      this.buffer = seedPulses();
+      if (this.persistPath) {
+        this.dirty = true;
+        this.flush();
+      }
+    }
+  }
+
+  private loadFromDisk(filePath: string): Pulse[] | null {
+    try {
+      if (!fs.existsSync(filePath)) return null;
+      const raw = fs.readFileSync(filePath, 'utf8');
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return null;
+      const valid = parsed.filter(isValidPulseRecord);
+      return valid.length > 0 ? valid.sort((a, b) => a.timestamp - b.timestamp) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private scheduleSave(): void {
+    if (!this.persistPath) return;
+    this.dirty = true;
+    if (this.saveTimer) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.flush();
+    }, 250);
+    this.saveTimer.unref();
+  }
+
+  /** Atomically persist buffer to disk (write tmp -> rename). */
+  public flush(): void {
+    if (!this.persistPath || !this.dirty) return;
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+
+    try {
+      const dir = path.dirname(this.persistPath);
+      fs.mkdirSync(dir, { recursive: true });
+      const tmpPath = `${this.persistPath}.${process.pid}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(this.buffer), 'utf8');
+      fs.renameSync(tmpPath, this.persistPath);
+      this.dirty = false;
+    } catch (err) {
+      console.error('[00:00 store] failed to persist pulses:', (err as Error).message);
+    }
   }
 
   public add(pulse: Omit<Pulse, 'id' | 'timestamp'> & { timestamp?: number }): Pulse {
@@ -124,6 +200,7 @@ export class PulseStore {
     if (this.buffer.length > MAX_PULSES) {
       this.buffer.splice(0, this.buffer.length - MAX_PULSES);
     }
+    this.scheduleSave();
     return record;
   }
 

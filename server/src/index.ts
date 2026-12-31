@@ -12,6 +12,9 @@ import { buildDemoPulseInput, startBackgroundSimulator } from './simulator.js';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const ENABLE_SIMULATOR = process.env.ENABLE_SIMULATOR === 'true';
+const PERSIST_PULSES = process.env.PERSIST_PULSES !== 'false';
+const DATA_DIR = process.env.DATA_DIR ?? path.resolve(process.cwd(), 'data');
+const DATA_FILE = process.env.DATA_FILE ?? path.join(DATA_DIR, 'pulses.json');
 
 const app = express();
 app.use(cors());
@@ -20,7 +23,7 @@ app.use(express.json({ limit: '16kb' }));
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-const store = new PulseStore();
+const store = new PulseStore(PERSIST_PULSES ? DATA_FILE : undefined);
 const rateLimiter = new RateLimiter();
 const simRateLimiter = new RateLimiter(1_000);
 
@@ -197,6 +200,7 @@ server.listen(PORT, () => {
 function shutdown(): void {
   clearInterval(heartbeat);
   stopSimulator();
+  store.flush();
   rateLimiter.dispose();
   simRateLimiter.dispose();
   wss.close();
