@@ -14,6 +14,16 @@ export const TOTAL_ZONES = MAX_UTC_OFFSET - MIN_UTC_OFFSET + 1; // 27
 export const MAX_MESSAGE_LENGTH = 140;
 export const RATE_LIMIT_MS = 10_000;
 
+export type LocationSource = 'gps' | 'ip' | 'tz';
+
+export interface DetectedLocation {
+  city: string;
+  country: string;
+  lat: number;
+  lng: number;
+  source: 'ip';
+}
+
 export interface Pulse {
   id: string;
   city: string;
@@ -23,6 +33,7 @@ export interface Pulse {
   message: string;
   timestamp: number;
   isSimulated?: boolean;
+  locationSource?: LocationSource;
 }
 
 export interface City {
@@ -42,6 +53,10 @@ export interface SubmitPulsePayload {
   lat: number;
   lng: number;
   message: string;
+  gps?: {
+    lat: number;
+    lng: number;
+  };
 }
 
 export type ServerEvent =
@@ -50,6 +65,7 @@ export type ServerEvent =
       serverTime: number;
       onlineCount: number;
       pulses: Pulse[];
+      detectedLocation: DetectedLocation | null;
     }
   | {
       type: 'NEW_PULSE';

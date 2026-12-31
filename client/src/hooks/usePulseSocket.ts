@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ClientEvent,
   ConnectionStatus,
+  DetectedLocation,
   Pulse,
   ServerEvent,
   SubmitPulsePayload,
@@ -10,6 +11,11 @@ import type {
 const BACKOFF_STEPS_MS = [1000, 2000, 4000, 8000, 15000];
 
 function buildWsUrl(): string {
+  // In Vite dev, connect directly to the local Express/ws port to bypass Vite's
+  // http-proxy WS tunnel (which logs ECONNABORTED on Windows during tab reloads).
+  if (import.meta.env.DEV) {
+    return `ws://${window.location.hostname}:3001/ws`;
+  }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}/ws`;
 }
@@ -19,6 +25,7 @@ export function usePulseSocket() {
   const [onlineCount, setOnlineCount] = useState<number>(0);
   const [pulses, setPulses] = useState<Pulse[]>([]);
   const [serverTimeOffset, setServerTimeOffset] = useState<number>(0);
+  const [detectedLocation, setDetectedLocation] = useState<DetectedLocation | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
   const [latestIncoming, setLatestIncoming] = useState<Pulse | null>(null);
 
@@ -68,6 +75,7 @@ export function usePulseSocket() {
             setServerTimeOffset(msg.serverTime - Date.now());
             setOnlineCount(msg.onlineCount);
             setPulses(msg.pulses);
+            setDetectedLocation(msg.detectedLocation ?? null);
             setStatus('LIVE');
             break;
           case 'NEW_PULSE':
@@ -180,6 +188,7 @@ export function usePulseSocket() {
     pulses,
     latestIncoming,
     serverTimeOffset,
+    detectedLocation,
     lastError,
     sendPulse,
     triggerDemoPulse,

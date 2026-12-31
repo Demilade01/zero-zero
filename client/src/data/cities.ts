@@ -201,3 +201,26 @@ export function detectUserCity(): City {
   }
   return CITIES.find((c) => c.name === 'London') ?? CITIES[0];
 }
+
+/** Find the closest catalog city to a GPS coordinate using Haversine distance. */
+export function findNearestCity(lat: number, lng: number): City {
+  let best = CITIES[0];
+  let bestDist = Infinity;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const lat1 = toRad(lat);
+
+  for (const city of CITIES) {
+    const dLat = toRad(city.lat - lat);
+    const dLng = toRad(city.lng - lng);
+    const lat2 = toRad(city.lat);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+    const dist = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = city;
+    }
+  }
+  return best;
+}

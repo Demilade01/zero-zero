@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { WebSocketServer, WebSocket } from 'ws';
-import type { ServerEvent } from '../../shared/types.js';
+import type { DetectedLocation, ServerEvent } from '../../shared/types.js';
 import { PulseStore } from './store.js';
 import { RateLimiter, clientEventSchema } from './validation.js';
 import { buildDemoPulseInput, startBackgroundSimulator } from './simulator.js';
+import { resolveIpLocation } from './geoip.js';
 
 export interface AppServerOptions {
   enableSimulator?: boolean;
@@ -21,6 +22,7 @@ export interface AppServerOptions {
 interface TrackedSocket extends WebSocket {
   isAlive: boolean;
   clientIp: string;
+  ipLocation: DetectedLocation | null;
 }
 
 function getClientIp(req: http.IncomingMessage): string {
@@ -103,6 +105,7 @@ export function createAppServer(options: AppServerOptions = {}) {
     const ws = rawSocket as TrackedSocket;
     ws.isAlive = true;
     ws.clientIp = getClientIp(req);
+    ws.ipLocation = resolveIpLocation(req, ws.clientIp);
 
     ws.on('pong', () => {
       ws.isAlive = true;
@@ -113,6 +116,7 @@ export function createAppServer(options: AppServerOptions = {}) {
       serverTime: Date.now(),
       onlineCount: wss.clients.size,
       pulses: store.getAll(),
+      detectedLocation: ws.ipLocation,
     });
 
     broadcastPresence();
@@ -153,7 +157,39 @@ export function createAppServer(options: AppServerOptions = {}) {
         return;
       }
 
-      const pulse = store.add(parsed.data.payload);
+      const { payload } = parsed.data;
+      // Hybrid location enforcement:
+      // 1. Exact browser GPS coordinates when user opted in
+      // 2. Server-resolved IP location (overrides client coords so cities can't be spoofed)
+      // 3. Localhost/private IP fallback to client timezone-detected city
+      const pulseInput = payload.gps
+        ? {
+            city: payload.city,
+            country: payload.country,
+            lat: payload.gps.lat,
+            lng: payload.gps.lng,
+            message: payload.message,
+            locationSource: 'gps' as const,
+          }
+        : ws.ipLocation
+          ? {
+              city: ws.ipLocation.city,
+              country: ws.ipLocation.country,
+              lat: ws.ipLocation.lat,
+              lng: ws.ipLocation.lng,
+              message: payload.message,
+              locationSource: 'ip' as const,
+            }
+          : {
+              city: payload.city,
+              country: payload.country,
+              lat: payload.lat,
+              lng: payload.lng,
+              message: payload.message,
+              locationSource: 'tz' as const,
+            };
+
+      const pulse = store.add(pulseInput);
       broadcast({ type: 'NEW_PULSE', pulse });
     });
 

@@ -122,6 +122,7 @@ export function App() {
         }
         pulses={socket.pulses}
         onSelectPulse={handleSelectPulse}
+        detectedLocation={socket.detectedLocation}
         error={socket.lastError}
         onClearError={socket.clearError}
         onSendPulse={socket.sendPulse}
