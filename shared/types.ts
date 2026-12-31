@@ -14,6 +14,11 @@ export const TOTAL_ZONES = MAX_UTC_OFFSET - MIN_UTC_OFFSET + 1; // 27
 export const MAX_MESSAGE_LENGTH = 140;
 export const RATE_LIMIT_MS = 10_000;
 
+export const MIN_USERNAME_LENGTH = 3;
+export const MAX_USERNAME_LENGTH = 20;
+export const HANDLE_IDLE_GRACE_MS = 30 * 60_000; // 30 minutes
+export const WS_CLOSE_DISPLACED = 4001;
+
 export type LocationSource = 'gps' | 'ip' | 'tz';
 
 export interface DetectedLocation {
@@ -26,6 +31,7 @@ export interface DetectedLocation {
 
 export interface Pulse {
   id: string;
+  username?: string;
   city: string;
   country: string;
   lat: number;
@@ -45,7 +51,7 @@ export interface City {
   timeZones?: string[];
 }
 
-export type ConnectionStatus = 'LIVE' | 'RECONNECTING' | 'OFFLINE';
+export type ConnectionStatus = 'LIVE' | 'RECONNECTING' | 'OFFLINE' | 'DISPLACED';
 
 export interface SubmitPulsePayload {
   city: string;
@@ -59,6 +65,15 @@ export interface SubmitPulsePayload {
   };
 }
 
+export type ServerErrorCode =
+  | 'RATE_LIMITED'
+  | 'INVALID_PAYLOAD'
+  | 'INVALID_JSON'
+  | 'SERVER_ERROR'
+  | 'USERNAME_TAKEN'
+  | 'USERNAME_INVALID'
+  | 'USERNAME_REQUIRED';
+
 export type ServerEvent =
   | {
       type: 'INIT_STATE';
@@ -66,6 +81,7 @@ export type ServerEvent =
       onlineCount: number;
       pulses: Pulse[];
       detectedLocation: DetectedLocation | null;
+      username: string | null;
     }
   | {
       type: 'NEW_PULSE';
@@ -76,13 +92,31 @@ export type ServerEvent =
       onlineCount: number;
     }
   | {
+      type: 'USERNAME_CLAIMED';
+      username: string | null;
+    }
+  | {
+      type: 'SESSION_DISPLACED';
+      reason: string;
+    }
+  | {
       type: 'ERROR';
-      code: 'RATE_LIMITED' | 'INVALID_PAYLOAD' | 'INVALID_JSON' | 'SERVER_ERROR';
+      code: ServerErrorCode;
       message: string;
       retryAfterMs?: number;
     };
 
-export type ClientEvent = {
-  type: 'SUBMIT_PULSE';
-  payload: SubmitPulsePayload;
-};
+export type ClientEvent =
+  | {
+      type: 'SUBMIT_PULSE';
+      payload: SubmitPulsePayload;
+    }
+  | {
+      type: 'CLAIM_USERNAME';
+      payload: {
+        username: string;
+      };
+    }
+  | {
+      type: 'RELEASE_USERNAME';
+    };

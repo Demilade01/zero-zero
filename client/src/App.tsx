@@ -172,8 +172,12 @@ export function App() {
         pulses={socket.pulses}
         onSelectPulse={handleSelectPulse}
         detectedLocation={socket.detectedLocation}
+        username={socket.username}
         error={socket.lastError}
         onClearError={socket.clearError}
+        onClaimUsername={socket.claimUsername}
+        onReleaseUsername={socket.releaseUsername}
+        onReclaimSession={socket.reclaimSession}
         onSendPulse={socket.sendPulse}
       />
     </main>

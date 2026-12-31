@@ -116,7 +116,8 @@ function isValidPulseRecord(value: unknown): value is Pulse {
     Number.isFinite(p.lng) &&
     typeof p.message === 'string' &&
     typeof p.timestamp === 'number' &&
-    Number.isFinite(p.timestamp)
+    Number.isFinite(p.timestamp) &&
+    (p.username === undefined || typeof p.username === 'string')
   );
 }
 
@@ -194,6 +195,7 @@ export class PulseStore {
   public add(pulse: Omit<Pulse, 'id' | 'timestamp'> & { timestamp?: number }): Pulse {
     const record: Pulse = {
       id: crypto.randomUUID(),
+      ...(pulse.username ? { username: pulse.username } : {}),
       city: pulse.city,
       country: pulse.country,
       lat: pulse.lat,

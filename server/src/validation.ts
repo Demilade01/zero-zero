@@ -1,5 +1,24 @@
 import { z } from 'zod';
-import { MAX_MESSAGE_LENGTH, RATE_LIMIT_MS } from '../../shared/types.js';
+import {
+  MAX_MESSAGE_LENGTH,
+  MAX_USERNAME_LENGTH,
+  MIN_USERNAME_LENGTH,
+  RATE_LIMIT_MS,
+} from '../../shared/types.js';
+
+const RESERVED_USERNAMES = new Set([
+  'admin',
+  'administrator',
+  'system',
+  'server',
+  'root',
+  '0000',
+  'zerozero',
+  'official',
+  'moderator',
+  'mod',
+  'support',
+]);
 
 /** Strip HTML tags and ASCII control characters, collapse whitespace, trim. */
 export function sanitizeText(input: string): string {
@@ -10,6 +29,29 @@ export function sanitizeText(input: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+export function normalizeUsername(input: string): string {
+  return sanitizeText(input).replace(/^@+/, '').trim();
+}
+
+export const usernameSchema = z
+  .string()
+  .transform(normalizeUsername)
+  .pipe(
+    z
+      .string()
+      .min(MIN_USERNAME_LENGTH, `Username must be at least ${MIN_USERNAME_LENGTH} characters.`)
+      .max(MAX_USERNAME_LENGTH, `Username must be ${MAX_USERNAME_LENGTH} characters or fewer.`)
+      .regex(/^[a-zA-Z0-9_-]+$/, 'Use letters, numbers, underscores, or hyphens only.')
+      .refine((v) => !RESERVED_USERNAMES.has(v.toLowerCase()), 'That username is reserved.')
+  );
+
+export const deviceIdSchema = z
+  .string()
+  .trim()
+  .min(8)
+  .max(64)
+  .regex(/^[a-zA-Z0-9_-]+$/);
 
 export const submitPulsePayloadSchema = z.object({
   city: z.string().transform(sanitizeText).pipe(z.string().min(1).max(64)),
@@ -33,10 +75,21 @@ export const submitPulsePayloadSchema = z.object({
     ),
 });
 
-export const clientEventSchema = z.object({
-  type: z.literal('SUBMIT_PULSE'),
-  payload: submitPulsePayloadSchema,
-});
+export const clientEventSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('SUBMIT_PULSE'),
+    payload: submitPulsePayloadSchema,
+  }),
+  z.object({
+    type: z.literal('CLAIM_USERNAME'),
+    payload: z.object({
+      username: usernameSchema,
+    }),
+  }),
+  z.object({
+    type: z.literal('RELEASE_USERNAME'),
+  }),
+]);
 
 export class RateLimiter {
   private lastSeen = new Map<string, number>();
