@@ -1,5 +1,6 @@
 import type { ConnectionStatus, DetectedLocation, Pulse, SubmitPulsePayload } from '@shared/types';
 import type { MidnightCrossing, NextZoneInfo, SimSpeed } from '../hooks/useMidnightClock';
+import type { GlobeTheme } from './GlobeCanvas';
 import { CountdownPanel } from './CountdownPanel';
 import { TelemetryBar } from './TelemetryBar';
 import { PulseFeed } from './PulseFeed';
@@ -18,8 +19,8 @@ interface HudOverlayProps {
   status: ConnectionStatus;
   soundEnabled: boolean;
   onToggleSound: () => void;
-  satelliteMode: boolean;
-  onToggleSatellite: () => void;
+  globeTheme: GlobeTheme;
+  onChangeTheme: (theme: GlobeTheme) => void;
   simEnabled: boolean;
   simPlaying: boolean;
   simSpeed: SimSpeed;
@@ -57,8 +58,8 @@ export function HudOverlay(props: HudOverlayProps) {
           status={props.status}
           soundEnabled={props.soundEnabled}
           onToggleSound={props.onToggleSound}
-          satelliteMode={props.satelliteMode}
-          onToggleSatellite={props.onToggleSatellite}
+          globeTheme={props.globeTheme}
+          onChangeTheme={props.onChangeTheme}
           simEnabled={props.simEnabled}
           simPlaying={props.simPlaying}
           simSpeed={props.simSpeed}

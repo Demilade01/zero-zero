@@ -20,7 +20,7 @@ export function MidnightBanner({ crossing }: MidnightBannerProps) {
         zIndex: 25,
         pointerEvents: 'none',
         backgroundColor: 'var(--zz-surface-1)',
-        border: '1px solid var(--zz-zero)',
+        border: '1px solid var(--zz-ink-1)',
         borderRadius: 'var(--zz-radius)',
         padding: '8px 16px',
         display: 'flex',
@@ -35,7 +35,7 @@ export function MidnightBanner({ crossing }: MidnightBannerProps) {
           fontSize: '12px',
           fontWeight: 500,
           letterSpacing: '0.12em',
-          color: 'var(--zz-zero)',
+          color: 'var(--zz-ink-1)',
           whiteSpace: 'nowrap',
         }}
       >

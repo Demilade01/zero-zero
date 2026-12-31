@@ -1,5 +1,4 @@
 import {
-  GlobeIcon,
   PauseIcon,
   PlayIcon,
   SpeakerLoudIcon,
@@ -8,6 +7,13 @@ import {
 } from '@radix-ui/react-icons';
 import { SIM_END_UTC, SIM_START_UTC, type ConnectionStatus } from '@shared/types';
 import type { SimSpeed } from '../hooks/useMidnightClock';
+import type { GlobeTheme } from './GlobeCanvas';
+
+const THEME_OPTIONS: Array<{ value: GlobeTheme; label: string; title: string }> = [
+  { value: 'mono', label: 'MONO', title: 'Precision monochrome chronometer theme' },
+  { value: 'sat-day', label: 'DAY', title: 'Blue Marble satellite daylight theme' },
+  { value: 'sat-night', label: 'NIGHT', title: 'Black Marble city-lights night theme' },
+];
 
 interface TelemetryBarProps {
   progressPercent: number;
@@ -17,8 +23,8 @@ interface TelemetryBarProps {
   status: ConnectionStatus;
   soundEnabled: boolean;
   onToggleSound: () => void;
-  satelliteMode: boolean;
-  onToggleSatellite: () => void;
+  globeTheme: GlobeTheme;
+  onChangeTheme: (theme: GlobeTheme) => void;
   simEnabled: boolean;
   simPlaying: boolean;
   simSpeed: SimSpeed;
@@ -49,8 +55,8 @@ export function TelemetryBar({
   status,
   soundEnabled,
   onToggleSound,
-  satelliteMode,
-  onToggleSatellite,
+  globeTheme,
+  onChangeTheme,
   simEnabled,
   simPlaying,
   simSpeed,
@@ -112,32 +118,49 @@ export function TelemetryBar({
           <span style={{ color: 'var(--zz-ink-1)' }}>{onlineCount}</span>
         </div>
 
-        <button
-          type="button"
-          onClick={onToggleSatellite}
-          aria-pressed={satelliteMode}
-          aria-label={satelliteMode ? 'Switch to monochrome globe' : 'Switch to satellite imagery'}
-          title={satelliteMode ? 'Satellite imagery ON' : 'Toggle satellite imagery'}
+        <div
+          role="radiogroup"
+          aria-label="Orbital globe and site theme"
           style={{
             display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            padding: '0 10px',
-            border: 'none',
+            alignItems: 'stretch',
             borderRight: '1px solid var(--zz-border)',
-            background: satelliteMode ? 'var(--zz-zero)' : 'transparent',
-            color: satelliteMode ? 'var(--zz-void)' : 'var(--zz-ink-2)',
-            fontFamily: 'var(--zz-font-mono)',
-            fontSize: '11px',
-            fontWeight: 500,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            cursor: 'pointer',
           }}
         >
-          <GlobeIcon width={12} height={12} />
-          <span>SAT</span>
-        </button>
+          {THEME_OPTIONS.map((opt, idx) => {
+            const active = globeTheme === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                title={opt.title}
+                onClick={() => onChangeTheme(opt.value)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '0 8px',
+                  border: 'none',
+                  borderRight: idx < THEME_OPTIONS.length - 1 ? '1px solid var(--zz-border)' : 'none',
+                  background: active ? 'var(--zz-btn-inv-bg)' : 'transparent',
+                  color: active ? 'var(--zz-btn-inv-fg)' : 'var(--zz-ink-2)',
+                  fontFamily: 'var(--zz-font-mono)',
+                  fontSize: '10px',
+                  fontWeight: 500,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  cursor: 'pointer',
+                  transition:
+                    'background-color var(--zz-dur) var(--zz-ease), color var(--zz-dur) var(--zz-ease)',
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
 
         <button
           type="button"
