@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Pulse } from '@shared/types';
 import type { MidnightCrossing } from '../hooks/useMidnightClock';
 import { getCitiesForOffset, getRecentlyCrossedCities } from '../data/cities';
+import { GlobeFireworksManager, type FireworkTarget } from '../lib/fireworks';
 import {
   classifyZoneState,
   getCountryFeatures,
@@ -17,6 +18,7 @@ export type GlobeTheme = 'mono' | 'sat-day' | 'sat-night';
 
 export interface GlobeCanvasHandle {
   flyTo: (lat: number, lng: number, altitude?: number) => void;
+  launchFireworks: (targets: FireworkTarget[], salvosPerTarget?: number) => void;
 }
 
 interface GlobeCanvasProps {
@@ -67,6 +69,7 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
+  const fireworksRef = useRef<GlobeFireworksManager | null>(null);
   const initializedViewRef = useRef(false);
 
   const [size, setSize] = useState<{ width: number; height: number }>(() => ({
@@ -117,11 +120,24 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
           kind: 'celebration-burst' as const,
         })),
       ]);
+
+      // Launch 3D spherical fireworks right above each city entering 2027
+      fireworksRef.current?.launchSalvo(
+        crossedCities.map((c) => ({ lat: c.lat, lng: c.lng })),
+        globeTheme === 'mono' ? 'mono' : 'satellite',
+        3
+      );
+    } else {
+      fireworksRef.current?.launchSalvo(
+        [{ lat: 12, lng: crossing.lng }],
+        globeTheme === 'mono' ? 'mono' : 'satellite',
+        3
+      );
     }
 
     const flareTimer = window.setTimeout(() => setWaveFlaring(false), 1200);
     return () => window.clearTimeout(flareTimer);
-  }, [crossing]);
+  }, [crossing, globeTheme]);
 
   // Re-read palette tokens whenever the active site theme changes
   const palette = useMemo(
@@ -202,12 +218,42 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
     return () => ro.disconnect();
   }, []);
 
-  // Expose flyTo imperatively for PulseFeed clicks
-  useImperativeHandle(ref, () => ({
-    flyTo(lat: number, lng: number, altitude: number = 1.65) {
-      globeRef.current?.pointOfView({ lat, lng, altitude }, 950);
-    },
-  }));
+  // Attach 3D fireworks manager directly to the Three.js globe scene
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe) return;
+    const scene = globe.scene();
+    if (!scene) return;
+
+    const manager = new GlobeFireworksManager(scene, (lat, lng, alt = 0) =>
+      globe.getCoords(lat, lng, alt)
+    );
+    fireworksRef.current = manager;
+    return () => {
+      manager.dispose();
+      if (fireworksRef.current === manager) {
+        fireworksRef.current = null;
+      }
+    };
+  }, []);
+
+  // Expose flyTo & launchFireworks imperatively
+  useImperativeHandle(
+    ref,
+    () => ({
+      flyTo(lat: number, lng: number, altitude: number = 1.65) {
+        globeRef.current?.pointOfView({ lat, lng, altitude }, 950);
+      },
+      launchFireworks(targets: FireworkTarget[], salvosPerTarget: number = 3) {
+        fireworksRef.current?.launchSalvo(
+          targets,
+          globeTheme === 'mono' ? 'mono' : 'satellite',
+          salvosPerTarget
+        );
+      },
+    }),
+    [globeTheme]
+  );
 
   // Initial camera orientation & manual drag listener to disengage wave lock
   useEffect(() => {
