@@ -21,6 +21,15 @@ export interface NextZoneInfo {
   formattedCountdown: string;
 }
 
+export interface MidnightCrossing {
+  id: number;
+  offset: number;
+  label: string;
+  cities: string[];
+  lng: number;
+  at: number;
+}
+
 function formatHms(ms: number): string {
   const clamped = Math.max(0, Math.floor(ms / 1000));
   const hours = Math.floor(clamped / 3600);
@@ -77,8 +86,12 @@ export function useMidnightClock(serverTimeOffset: number) {
   const [simSpeed, setSimSpeed] = useState<SimSpeed>(300);
   const [simUtcMs, setSimUtcMs] = useState<number>(SIM_START_UTC + 11 * 3_600_000); // ~UTC+3 default preview
   const [realTick, setRealTick] = useState<number>(() => Date.now());
+  const [crossing, setCrossing] = useState<MidnightCrossing | null>(null);
 
   const lastFrameRef = useRef<number | null>(null);
+  const prevZonesCompletedRef = useRef<number | null>(null);
+  const prevSimEnabledRef = useRef<boolean>(false);
+  const crossingTimerRef = useRef<number | null>(null);
 
   // Real-time 1Hz tick
   useEffect(() => {
@@ -130,6 +143,10 @@ export function useMidnightClock(serverTimeOffset: number) {
     );
 
     const nextZone = computeNextZone(effectiveUtcNow, activeOffset);
+    const isFinalTenSeconds =
+      nextZone.status !== 'COMPLETE' &&
+      nextZone.msRemaining > 0 &&
+      nextZone.msRemaining <= 10_000;
 
     // Quantize to 0.25h steps so globe country polygons only recolor when the sweep visibly advances
     const quantizedOffset = Math.round(activeOffset * 4) / 4;
@@ -143,8 +160,47 @@ export function useMidnightClock(serverTimeOffset: number) {
       totalZones: TOTAL_ZONES,
       progressPercent,
       nextZone,
+      isFinalTenSeconds,
     };
   }, [effectiveUtcNow]);
+
+  // Detect forward integer timezone crossings (live or while scrubbing/playing in SIMULATE)
+  useEffect(() => {
+    const modeChanged = prevSimEnabledRef.current !== simEnabled;
+    prevSimEnabledRef.current = simEnabled;
+
+    const prevZones = prevZonesCompletedRef.current;
+    prevZonesCompletedRef.current = derived.zonesCompleted;
+
+    if (modeChanged || prevZones === null) return;
+    if (derived.zonesCompleted > prevZones) {
+      const crossedOffset = MAX_UTC_OFFSET - (derived.zonesCompleted - 1);
+      const cities = REPRESENTATIVE_CITIES_BY_OFFSET[crossedOffset] ?? ['MIDNIGHT'];
+      setCrossing({
+        id: Date.now(),
+        offset: crossedOffset,
+        label: formatUtcOffset(crossedOffset),
+        cities,
+        lng: normalizeLng(crossedOffset * 15),
+        at: Date.now(),
+      });
+
+      if (crossingTimerRef.current !== null) {
+        window.clearTimeout(crossingTimerRef.current);
+      }
+      crossingTimerRef.current = window.setTimeout(() => {
+        setCrossing(null);
+      }, 4500);
+    }
+  }, [derived.zonesCompleted, simEnabled]);
+
+  useEffect(() => {
+    return () => {
+      if (crossingTimerRef.current !== null) {
+        window.clearTimeout(crossingTimerRef.current);
+      }
+    };
+  }, []);
 
   const toggleSimulation = useCallback(() => {
     setSimEnabled((prev) => {
@@ -163,6 +219,7 @@ export function useMidnightClock(serverTimeOffset: number) {
 
   return {
     ...derived,
+    crossing,
     simEnabled,
     simPlaying,
     simSpeed,
