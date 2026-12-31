@@ -3,6 +3,7 @@ import Globe, { type GlobeMethods } from 'react-globe.gl';
 import * as THREE from 'three';
 import type { Pulse } from '@shared/types';
 import type { MidnightCrossing } from '../hooks/useMidnightClock';
+import { getCitiesForOffset, getRecentlyCrossedCities } from '../data/cities';
 import {
   classifyZoneState,
   getCountryFeatures,
@@ -41,6 +42,7 @@ interface ActiveCallout {
   lat: number;
   lng: number;
   expiresAt: number;
+  kind?: 'pulse' | 'celebration-burst' | 'celebration-ambient';
 }
 
 function readToken(name: string): string {
@@ -70,22 +72,50 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
   }));
   const [rings, setRings] = useState<ActiveRing[]>([]);
   const [callouts, setCallouts] = useState<ActiveCallout[]>([]);
+  const [burstCelebrations, setBurstCelebrations] = useState<ActiveCallout[]>([]);
   const [waveFlaring, setWaveFlaring] = useState(false);
 
-  // Brief meridian flare + equatorial meridian ring whenever a timezone hits 00:00:00
+  // Brief meridian flare + animated HAPPY NEW YEAR 2027 bursts on every flagship city crossing 00:00
   useEffect(() => {
     if (!crossing) return;
     setWaveFlaring(true);
     const now = Date.now();
-    setRings((prev) => [
-      ...prev.filter((r) => r.expiresAt > now),
-      {
-        id: `crossing-${crossing.id}`,
-        lat: 12,
-        lng: crossing.lng,
-        expiresAt: now + 3_500,
-      },
-    ]);
+    const crossedCities = getCitiesForOffset(crossing.offset, 3);
+
+    const celebrationRings: ActiveRing[] =
+      crossedCities.length > 0
+        ? crossedCities.map((c) => ({
+            id: `crossing-${crossing.id}-${c.name}`,
+            lat: c.lat,
+            lng: c.lng,
+            expiresAt: now + 7_500,
+          }))
+        : [
+            {
+              id: `crossing-${crossing.id}`,
+              lat: 12,
+              lng: crossing.lng,
+              expiresAt: now + 4_000,
+            },
+          ];
+
+    setRings((prev) => [...prev.filter((r) => r.expiresAt > now), ...celebrationRings]);
+
+    if (crossedCities.length > 0) {
+      setBurstCelebrations((prev) => [
+        ...prev.filter((c) => c.expiresAt > now),
+        ...crossedCities.map((c) => ({
+          id: `hny-burst-${crossing.id}-${c.name}`,
+          city: c.name,
+          message: 'HAPPY NEW YEAR 2027',
+          lat: c.lat,
+          lng: c.lng,
+          expiresAt: now + 9_500,
+          kind: 'celebration-burst' as const,
+        })),
+      ]);
+    }
+
     const flareTimer = window.setTimeout(() => setWaveFlaring(false), 1200);
     return () => window.clearTimeout(flareTimer);
   }, [crossing]);
@@ -230,9 +260,9 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
     });
   }, [latestIncoming]);
 
-  // Prune expired rings and callouts cleanly
+  // Prune expired rings, pulse callouts, and celebration bursts cleanly
   useEffect(() => {
-    if (rings.length === 0 && callouts.length === 0) return;
+    if (rings.length === 0 && callouts.length === 0 && burstCelebrations.length === 0) return;
     const id = window.setInterval(() => {
       const now = Date.now();
       setRings((prev) => {
@@ -243,9 +273,31 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
         const filtered = prev.filter((c) => c.expiresAt > now);
         return filtered.length === prev.length ? prev : filtered;
       });
+      setBurstCelebrations((prev) => {
+        const filtered = prev.filter((c) => c.expiresAt > now);
+        return filtered.length === prev.length ? prev : filtered;
+      });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [rings.length, callouts.length]);
+  }, [rings.length, callouts.length, burstCelebrations.length]);
+
+  // Combine latest 3 pulse callouts + newly crossed bursts + subtle 2027 greetings on recently crossed cities
+  const allHtmlElements = useMemo<ActiveCallout[]>(() => {
+    const burstCityNames = new Set(burstCelebrations.map((b) => b.city));
+    const ambientCrossed: ActiveCallout[] = getRecentlyCrossedCities(quantizedOffset, 3)
+      .filter((c) => !burstCityNames.has(c.name))
+      .map((c) => ({
+        id: `hny-ambient-${c.name}`,
+        city: c.name,
+        message: 'HAPPY NEW YEAR 2027',
+        lat: c.lat,
+        lng: c.lng,
+        expiresAt: Number.MAX_SAFE_INTEGER,
+        kind: 'celebration-ambient',
+      }));
+
+    return [...ambientCrossed, ...burstCelebrations, ...callouts];
+  }, [quantizedOffset, burstCelebrations, callouts]);
 
   // Recent pulse spikes scaled by recency
   const spikeData = useMemo(() => {
@@ -359,14 +411,27 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
         pointRadius={0.18}
         pointColor="spikeColor"
         pointsMerge={false}
-        // Latest 3 floating callout tags (10s TTL)
-        htmlElementsData={callouts}
+        // Latest 3 floating pulse tags + animated HAPPY NEW YEAR 2027 celebrations on crossed locations
+        htmlElementsData={allHtmlElements}
         htmlLat="lat"
         htmlLng="lng"
         htmlAltitude={0.18}
         htmlElement={(d) => {
           const item = d as ActiveCallout;
           const el = document.createElement('div');
+          if (item.kind === 'celebration-burst' || item.kind === 'celebration-ambient') {
+            el.className =
+              item.kind === 'celebration-burst' ? 'zz-hny-tag zz-hny-tag-burst' : 'zz-hny-tag';
+            const msgSpan = document.createElement('span');
+            msgSpan.textContent = item.message;
+            el.appendChild(msgSpan);
+            const citySpan = document.createElement('span');
+            citySpan.className = 'zz-hny-tag-city';
+            citySpan.textContent = item.city;
+            el.appendChild(citySpan);
+            return el;
+          }
+
           el.className = 'zz-globe-tag';
           const citySpan = document.createElement('span');
           citySpan.className = 'zz-globe-tag-city';
