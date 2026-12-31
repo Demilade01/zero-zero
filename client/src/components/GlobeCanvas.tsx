@@ -13,6 +13,8 @@ import {
   type MeridianPath,
 } from '../lib/geo';
 
+export type GlobeTheme = 'mono' | 'sat-day' | 'sat-night';
+
 export interface GlobeCanvasHandle {
   flyTo: (lat: number, lng: number, altitude?: number) => void;
 }
@@ -21,7 +23,7 @@ interface GlobeCanvasProps {
   quantizedOffset: number;
   midnightLng: number;
   crossing: MidnightCrossing | null;
-  satelliteMode: boolean;
+  globeTheme: GlobeTheme;
   pulses: Pulse[];
   latestIncoming: Pulse | null;
   lockToWave: boolean;
@@ -54,7 +56,7 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
     quantizedOffset,
     midnightLng,
     crossing,
-    satelliteMode,
+    globeTheme,
     pulses,
     latestIncoming,
     lockToWave,
@@ -120,7 +122,7 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
     return () => window.clearTimeout(flareTimer);
   }, [crossing]);
 
-  // Read palette tokens from CSS custom properties once
+  // Re-read palette tokens whenever the active site theme changes
   const palette = useMemo(
     () => ({
       void: readToken('--zz-void'),
@@ -140,8 +142,21 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
       ink1: readToken('--zz-ink-1'),
       ink3: readToken('--zz-ink-3'),
     }),
-    []
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [globeTheme]
   );
+
+  const isSatellite = globeTheme !== 'mono';
+  const globeImageUrl =
+    globeTheme === 'sat-day'
+      ? 'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg'
+      : globeTheme === 'sat-night'
+        ? 'https://unpkg.com/three-globe/example/img/earth-night.jpg'
+        : undefined;
+  const bumpImageUrl = isSatellite
+    ? 'https://unpkg.com/three-globe/example/img/earth-topology.png'
+    : undefined;
+  const atmosphereAltitude = globeTheme === 'sat-day' ? 0.14 : globeTheme === 'sat-night' ? 0.12 : 0.1;
 
   // Memoized static geometry
   const countries = useMemo(() => getCountryFeatures(), []);
@@ -337,33 +352,33 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
         width={size.width}
         height={size.height}
         backgroundColor={palette.void}
-        globeImageUrl={
-          satelliteMode ? 'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg' : undefined
-        }
-        bumpImageUrl={
-          satelliteMode ? 'https://unpkg.com/three-globe/example/img/earth-topology.png' : undefined
-        }
-        globeMaterial={satelliteMode ? undefined : globeMaterial}
+        globeImageUrl={globeImageUrl}
+        bumpImageUrl={bumpImageUrl}
+        globeMaterial={isSatellite ? undefined : globeMaterial}
         showGraticules={false}
         showAtmosphere
         atmosphereColor={palette.atmosphere}
-        atmosphereAltitude={0.1}
+        atmosphereAltitude={atmosphereAltitude}
         // Country polygons colored & elevated by 2026 / active / 2027 state
         polygonsData={countries}
         polygonGeoJsonGeometry={(d: object) => (d as CountryFeature).geometry as never}
         polygonCapColor={(d: object) => {
           const state = classifyZoneState((d as CountryFeature).properties.tzOffset, quantizedOffset);
-          if (satelliteMode) {
+          if (globeTheme === 'sat-day') {
             if (state === 'ACTIVE_WINDOW') return 'rgba(255, 255, 255, 0.22)';
-            return state === 'IS_2027' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(7, 7, 9, 0.56)';
+            return state === 'IS_2027' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(5, 10, 20, 0.52)';
+          }
+          if (globeTheme === 'sat-night') {
+            if (state === 'ACTIVE_WINDOW') return 'rgba(255, 255, 255, 0.18)';
+            return state === 'IS_2027' ? 'rgba(255, 255, 255, 0.02)' : 'rgba(2, 3, 8, 0.48)';
           }
           if (state === 'ACTIVE_WINDOW') return palette.landActiveFill;
           return state === 'IS_2027' ? palette.land2027Fill : palette.land2026Fill;
         }}
-        polygonSideColor={() => (satelliteMode ? 'rgba(0, 0, 0, 0.25)' : palette.void)}
+        polygonSideColor={() => (isSatellite ? 'rgba(0, 0, 0, 0.25)' : palette.void)}
         polygonStrokeColor={(d: object) => {
           const state = classifyZoneState((d as CountryFeature).properties.tzOffset, quantizedOffset);
-          if (satelliteMode) {
+          if (isSatellite) {
             if (state === 'ACTIVE_WINDOW') return palette.zero;
             return state === 'IS_2027' ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.10)';
           }
@@ -372,7 +387,7 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
         }}
         polygonAltitude={(d: object) => {
           const state = classifyZoneState((d as CountryFeature).properties.tzOffset, quantizedOffset);
-          if (satelliteMode) return state === 'IS_2026' ? 0.002 : 0.004;
+          if (isSatellite) return state === 'IS_2026' ? 0.002 : 0.004;
           return state === 'IS_2026' ? 0.005 : 0.012;
         }}
         polygonsTransitionDuration={280}
