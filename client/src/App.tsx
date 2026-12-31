@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { Pulse } from '@shared/types';
-import type { GlobeCanvasHandle } from './components/GlobeCanvas';
+import type { GlobeCanvasHandle, GlobeTheme } from './components/GlobeCanvas';
 import { HudOverlay } from './components/HudOverlay';
 import { useMidnightClock } from './hooks/useMidnightClock';
 import { usePulseSocket } from './hooks/usePulseSocket';
@@ -37,21 +37,51 @@ function GlobeFallback() {
   );
 }
 
+function readInitialTheme(): GlobeTheme {
+  try {
+    const saved = window.localStorage.getItem('zz-theme');
+    if (saved === 'mono' || saved === 'sat-day' || saved === 'sat-night') {
+      return saved;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'mono';
+}
+
 export function App() {
   const globeRef = useRef<GlobeCanvasHandle | null>(null);
   const [lockToWave, setLockToWave] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [satelliteMode, setSatelliteMode] = useState(false);
+  const [globeTheme, setGlobeTheme] = useState<GlobeTheme>(readInitialTheme);
 
   const socket = usePulseSocket();
   const clock = useMidnightClock(socket.serverTimeOffset);
+
+  // Sync active theme to <html data-theme="..."> and localStorage
+  useEffect(() => {
+    document.documentElement.dataset.theme = globeTheme;
+    try {
+      window.localStorage.setItem('zz-theme', globeTheme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [globeTheme]);
+
+  // Stop ambient drone cleanly on unmount
+  useEffect(() => {
+    return () => chronometerAudio.stopAmbient();
+  }, []);
 
   const handleToggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
       const next = !prev;
       if (next) {
         chronometerAudio.unlock();
+        chronometerAudio.startAmbient();
         chronometerAudio.playTick();
+      } else {
+        chronometerAudio.stopAmbient();
       }
       return next;
     });
@@ -63,15 +93,18 @@ export function App() {
     chronometerAudio.playMidnightChime();
   }, [soundEnabled, clock.crossing]);
 
-  // Optional escapement tick during final 10 seconds before a zone hits 00:00:00 (real-time or 1x sim)
+  // Optional escapement tick & ambient swell during final 10 seconds
   const finalSecondKey =
     clock.isFinalTenSeconds && (!clock.simEnabled || clock.simSpeed === 1)
       ? Math.ceil(clock.nextZone.msRemaining / 1000)
       : null;
 
   useEffect(() => {
-    if (!soundEnabled || finalSecondKey === null) return;
-    chronometerAudio.playTick();
+    if (!soundEnabled) return;
+    chronometerAudio.setCountdownTension(finalSecondKey !== null);
+    if (finalSecondKey !== null) {
+      chronometerAudio.playTick();
+    }
   }, [soundEnabled, finalSecondKey]);
 
   const handleUserInteract = useCallback(() => {
@@ -91,7 +124,7 @@ export function App() {
           quantizedOffset={clock.quantizedOffset}
           midnightLng={clock.midnightLng}
           crossing={clock.crossing}
-          satelliteMode={satelliteMode}
+          globeTheme={globeTheme}
           pulses={socket.pulses}
           latestIncoming={socket.latestIncoming}
           lockToWave={lockToWave}
@@ -111,8 +144,8 @@ export function App() {
         status={socket.status}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
-        satelliteMode={satelliteMode}
-        onToggleSatellite={() => setSatelliteMode((v) => !v)}
+        globeTheme={globeTheme}
+        onChangeTheme={setGlobeTheme}
         simEnabled={clock.simEnabled}
         simPlaying={clock.simPlaying}
         simSpeed={clock.simSpeed}
