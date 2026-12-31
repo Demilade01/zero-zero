@@ -146,16 +146,36 @@ select:focus-visible {
   }
 }
 
+@keyframes zz-banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.zz-crossing-banner {
+  animation: zz-banner-in 180ms var(--zz-ease) forwards;
+}
+
 /* HUD Container */
 .zz-hud {
   position: fixed;
   inset: 0;
   pointer-events: none;
+  user-select: none;
   z-index: 20;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 16px;
+}
+
+.zz-hud input {
+  user-select: text;
 }
 
 .zz-hud-top {
@@ -166,11 +186,43 @@ select:focus-visible {
 }
 
 .zz-hud-bottom {
+  position: relative;
   display: flex;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
-  position: relative;
+  min-height: 44px;
+}
+
+.zz-broadcast-slot {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 560px));
+  min-width: 380px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.zz-telemetry-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.zz-telemetry-strip {
+  display: inline-flex;
+  align-items: stretch;
+  height: 34px;
+}
+
+.zz-feed-panel {
+  width: 264px;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Range Scrubber */
@@ -232,9 +284,21 @@ select:focus-visible {
   margin-right: 6px;
 }
 
-@media (max-width: 1180px) {
-  .zz-desktop-spacer {
-    display: none !important;
+@media (max-width: 1080px) {
+  .zz-hud-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .zz-broadcast-slot {
+    position: static;
+    transform: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .zz-feed-panel {
+    width: min(320px, 100%);
   }
 }
 
@@ -248,14 +312,25 @@ select:focus-visible {
     align-items: stretch;
   }
 
-  .zz-hud-bottom {
-    flex-direction: column;
+  .zz-telemetry-wrap {
     align-items: stretch;
+    width: 100%;
+  }
+
+  .zz-telemetry-strip {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .zz-feed-panel {
+    width: 100%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zz-dot-live {
+  .zz-dot-live,
+  .zz-crossing-banner {
     animation: none;
   }
   .zz-btn {

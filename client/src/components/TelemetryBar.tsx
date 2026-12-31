@@ -1,4 +1,4 @@
-import { PauseIcon, PlayIcon, SymbolIcon } from '@radix-ui/react-icons';
+import { PauseIcon, PlayIcon, SpeakerLoudIcon, SpeakerOffIcon, SymbolIcon } from '@radix-ui/react-icons';
 import { SIM_END_UTC, SIM_START_UTC, type ConnectionStatus } from '@shared/types';
 import type { SimSpeed } from '../hooks/useMidnightClock';
 
@@ -8,6 +8,8 @@ interface TelemetryBarProps {
   totalZones: number;
   onlineCount: number;
   status: ConnectionStatus;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   simEnabled: boolean;
   simPlaying: boolean;
   simSpeed: SimSpeed;
@@ -36,6 +38,8 @@ export function TelemetryBar({
   totalZones,
   onlineCount,
   status,
+  soundEnabled,
+  onToggleSound,
   simEnabled,
   simPlaying,
   simSpeed,
@@ -54,15 +58,8 @@ export function TelemetryBar({
         : 'zz-dot zz-dot-offline';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
-      <div
-        className="zz-panel"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'stretch',
-          height: '34px',
-        }}
-      >
+    <div className="zz-telemetry-wrap">
+      <div className="zz-panel zz-telemetry-strip">
         <div
           className="zz-tabular"
           style={{
@@ -106,6 +103,27 @@ export function TelemetryBar({
 
         <button
           type="button"
+          onClick={onToggleSound}
+          aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? 'Mute chronometer audio' : 'Enable chronometer audio'}
+          title={soundEnabled ? 'Audio cues ON' : 'Audio cues muted'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0 10px',
+            border: 'none',
+            borderRight: '1px solid var(--zz-border)',
+            background: soundEnabled ? 'var(--zz-surface-elevated)' : 'transparent',
+            color: soundEnabled ? 'var(--zz-ink-1)' : 'var(--zz-ink-3)',
+            cursor: 'pointer',
+          }}
+        >
+          {soundEnabled ? <SpeakerLoudIcon width={13} height={13} /> : <SpeakerOffIcon width={13} height={13} />}
+        </button>
+
+        <button
+          type="button"
           onClick={onToggleSim}
           aria-pressed={simEnabled}
           style={{
@@ -140,7 +158,7 @@ export function TelemetryBar({
         <div
           className="zz-panel"
           style={{
-            width: 'min(360px, calc(100vw - 24px))',
+            width: 'min(360px, 100%)',
             padding: '10px 12px',
             display: 'flex',
             flexDirection: 'column',

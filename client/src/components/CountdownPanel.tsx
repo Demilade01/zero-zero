@@ -60,10 +60,7 @@ export function CountdownPanel({ nextZone, lockToWave, onToggleLock }: Countdown
           letterSpacing: '0.06em',
           color: 'var(--zz-ink-2)',
           textTransform: 'uppercase',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          maxWidth: '280px',
+          lineHeight: 1.4,
         }}
       >
         {subLabel}

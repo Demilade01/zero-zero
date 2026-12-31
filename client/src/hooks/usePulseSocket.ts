@@ -46,11 +46,16 @@ export function usePulseSocket() {
       socketRef.current = ws;
 
       ws.onopen = () => {
+        if (socketRef.current !== ws) {
+          ws.close();
+          return;
+        }
         attemptRef.current = 0;
         setStatus('LIVE');
       };
 
       ws.onmessage = (event) => {
+        if (socketRef.current !== ws) return;
         let msg: ServerEvent;
         try {
           msg = JSON.parse(event.data) as ServerEvent;
@@ -67,6 +72,7 @@ export function usePulseSocket() {
             break;
           case 'NEW_PULSE':
             setPulses((prev) => {
+              if (prev.some((p) => p.id === msg.pulse.id)) return prev;
               const next = [...prev, msg.pulse];
               return next.length > 100 ? next.slice(next.length - 100) : next;
             });
@@ -82,6 +88,7 @@ export function usePulseSocket() {
       };
 
       ws.onclose = () => {
+        if (socketRef.current !== ws) return;
         socketRef.current = null;
         if (unmountedRef.current) return;
 
@@ -96,6 +103,7 @@ export function usePulseSocket() {
       };
 
       ws.onerror = () => {
+        if (socketRef.current !== ws) return;
         ws.close();
       };
     } catch {
@@ -147,17 +155,24 @@ export function usePulseSocket() {
     [showError]
   );
 
-  const triggerDemoPulse = useCallback(async () => {
-    try {
-      const res = await fetch('/api/simulate-pulse', { method: 'POST' });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { message?: string } | null;
-        showError(body?.message ?? 'Could not trigger demo pulse.');
+  const triggerDemoPulse = useCallback(
+    async (nearLng?: number) => {
+      try {
+        const qs =
+          typeof nearLng === 'number' && Number.isFinite(nearLng)
+            ? `?lng=${encodeURIComponent(nearLng.toFixed(2))}`
+            : '';
+        const res = await fetch(`/api/simulate-pulse${qs}`, { method: 'POST' });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => null)) as { message?: string } | null;
+          showError(body?.message ?? 'Could not trigger demo pulse.');
+        }
+      } catch {
+        showError('Failed to reach server for demo pulse.');
       }
-    } catch {
-      showError('Failed to reach server for demo pulse.');
-    }
-  }, [showError]);
+    },
+    [showError]
+  );
 
   return {
     status,
