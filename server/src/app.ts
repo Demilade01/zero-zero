@@ -7,6 +7,7 @@ import express from 'express';
 import cors from 'cors';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
+  MAX_PULSES_PER_IP,
   WS_CLOSE_DISPLACED,
   type DetectedLocation,
   type ServerEvent,
@@ -77,6 +78,7 @@ export function createAppServer(options: AppServerOptions = {}) {
   const store = new PulseStore(persistPath, { seed: seedSamplePulses });
   const sessions = new SessionRegistry<TrackedSocket>(handleGraceMs);
   const rateLimiter = new RateLimiter(rateLimitMs);
+  const ipRateLimiter = new RateLimiter(rateLimitMs, MAX_PULSES_PER_IP);
   const simRateLimiter = new RateLimiter(simRateLimitMs);
 
   function sendEvent(ws: WebSocket, event: ServerEvent): void {
@@ -219,17 +221,25 @@ export function createAppServer(options: AppServerOptions = {}) {
         return;
       }
 
-      const limit = rateLimiter.check(`${ws.clientIp}:${ws.deviceId}`);
-      if (!limit.allowed) {
-        const waitSec = Math.max(1, Math.ceil(limit.retryAfterMs / 1000));
+      // deviceId is client-supplied, so the per-IP cap stops rotated IDs from bypassing the limit.
+      // Only accepted pulses count, so one device's retries can't lock out others on its network.
+      const deviceKey = `${ws.clientIp}:${ws.deviceId}`;
+      const retryAfterMs = Math.max(
+        rateLimiter.retryAfterMs(deviceKey),
+        ipRateLimiter.retryAfterMs(ws.clientIp)
+      );
+      if (retryAfterMs > 0) {
+        const waitSec = Math.max(1, Math.ceil(retryAfterMs / 1000));
         sendEvent(ws, {
           type: 'ERROR',
           code: 'RATE_LIMITED',
           message: `Wait ${waitSec}s before sending another transmission.`,
-          retryAfterMs: limit.retryAfterMs,
+          retryAfterMs,
         });
         return;
       }
+      rateLimiter.record(deviceKey);
+      ipRateLimiter.record(ws.clientIp);
 
       const { payload } = event;
       // Hybrid location enforcement + server-verified username
@@ -319,6 +329,7 @@ export function createAppServer(options: AppServerOptions = {}) {
     store.flush();
     sessions.dispose();
     rateLimiter.dispose();
+    ipRateLimiter.dispose();
     simRateLimiter.dispose();
     for (const client of wss.clients) {
       client.terminate();

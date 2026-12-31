@@ -13,6 +13,8 @@ export const TOTAL_ZONES = MAX_UTC_OFFSET - MIN_UTC_OFFSET + 1; // 27
 
 export const MAX_MESSAGE_LENGTH = 140;
 export const RATE_LIMIT_MS = 10_000;
+/** Max transmissions per IP per window, across all devices (leaves room for shared Wi-Fi). */
+export const MAX_PULSES_PER_IP = 5;
 
 export const MIN_USERNAME_LENGTH = 3;
 export const MAX_USERNAME_LENGTH = 20;
@@ -20,6 +22,11 @@ export const HANDLE_IDLE_GRACE_MS = 30 * 60_000; // 30 minutes
 export const WS_CLOSE_DISPLACED = 4001;
 
 export type LocationSource = 'gps' | 'ip' | 'tz';
+
+/** Round a GPS coordinate to 0.1 degrees (about 11 km) so a visitor's exact position is never shared. */
+export function coarsenCoord(deg: number): number {
+  return Math.round(deg * 10) / 10;
+}
 
 export interface DetectedLocation {
   city: string;

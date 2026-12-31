@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Pulse } from '../../shared/types.js';
+import { coarsenCoord, type Pulse } from '../../shared/types.js';
 
 const MAX_PULSES = 100;
 
@@ -121,6 +121,12 @@ function isValidPulseRecord(value: unknown): value is Pulse {
   );
 }
 
+/** GPS pulses are public and persisted, so only keep a city-level position. */
+function withCoarseGps(pulse: Pulse): Pulse {
+  if (pulse.locationSource !== 'gps') return pulse;
+  return { ...pulse, lat: coarsenCoord(pulse.lat), lng: coarsenCoord(pulse.lng) };
+}
+
 export interface PulseStoreOptions {
   seed?: boolean;
 }
@@ -136,7 +142,10 @@ export class PulseStore {
     this.persistPath = persistPath;
     const loaded = persistPath ? this.loadFromDisk(persistPath) : null;
     if (loaded && loaded.length > 0) {
-      this.buffer = loaded.slice(-MAX_PULSES);
+      this.buffer = loaded.slice(-MAX_PULSES).map(withCoarseGps);
+      // Rewrite the file so exact positions saved by older versions don't stay on disk
+      this.dirty = true;
+      this.flush();
     } else if (seed) {
       this.buffer = seedPulses();
       if (this.persistPath) {
@@ -193,7 +202,7 @@ export class PulseStore {
   }
 
   public add(pulse: Omit<Pulse, 'id' | 'timestamp'> & { timestamp?: number }): Pulse {
-    const record: Pulse = {
+    const record: Pulse = withCoarseGps({
       id: crypto.randomUUID(),
       ...(pulse.username ? { username: pulse.username } : {}),
       city: pulse.city,
@@ -204,7 +213,7 @@ export class PulseStore {
       timestamp: pulse.timestamp ?? Date.now(),
       ...(pulse.isSimulated ? { isSimulated: true } : {}),
       ...(pulse.locationSource ? { locationSource: pulse.locationSource } : {}),
-    };
+    });
 
     this.buffer.push(record);
     if (this.buffer.length > MAX_PULSES) {
