@@ -9,6 +9,11 @@ export type FireworkPaletteMode = 'mono' | 'satellite';
 
 type CoordsFn = (lat: number, lng: number, alt?: number) => { x: number; y: number; z: number };
 
+export interface FireworkCallbacks {
+  onLaunch?: () => void;
+  onBurst?: () => void;
+}
+
 interface ActiveBurst {
   phase: 'launch' | 'burst';
   elapsed: number;
@@ -72,6 +77,7 @@ function getPaletteColors(mode: FireworkPaletteMode): THREE.Color[] {
 export class GlobeFireworksManager {
   private readonly scene: THREE.Scene;
   private readonly getCoords: CoordsFn;
+  private readonly callbacks: FireworkCallbacks;
   private readonly group = new THREE.Group();
   private readonly texture: THREE.CanvasTexture;
   private bursts: ActiveBurst[] = [];
@@ -80,9 +86,10 @@ export class GlobeFireworksManager {
   private lastTime: number | null = null;
   private disposed = false;
 
-  constructor(scene: THREE.Scene, getCoords: CoordsFn) {
+  constructor(scene: THREE.Scene, getCoords: CoordsFn, callbacks: FireworkCallbacks = {}) {
     this.scene = scene;
     this.getCoords = getCoords;
+    this.callbacks = callbacks;
     this.texture = createSparkTexture();
     this.group.name = 'zz-globe-fireworks';
     this.scene.add(this.group);
@@ -166,6 +173,7 @@ export class GlobeFireworksManager {
     const points = new THREE.Points(geometry, material);
     points.frustumCulled = false;
     this.group.add(points);
+    this.callbacks.onLaunch?.();
 
     this.bursts.push({
       phase: 'launch',
@@ -226,6 +234,7 @@ export class GlobeFireworksManager {
     posAttr.needsUpdate = true;
     colorAttr.needsUpdate = true;
     burst.material.size = 4.2;
+    this.callbacks.onBurst?.();
   }
 
   private ensureLoop(): void {

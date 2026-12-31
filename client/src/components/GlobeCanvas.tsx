@@ -5,6 +5,7 @@ import type { Pulse } from '@shared/types';
 import type { MidnightCrossing } from '../hooks/useMidnightClock';
 import { getCitiesForOffset, getRecentlyCrossedCities } from '../data/cities';
 import { GlobeFireworksManager, type FireworkTarget } from '../lib/fireworks';
+import { chronometerAudio } from '../lib/audio';
 import {
   classifyZoneState,
   getCountryFeatures,
@@ -18,6 +19,7 @@ export type GlobeTheme = 'mono' | 'sat-day' | 'sat-night';
 
 export interface GlobeCanvasHandle {
   flyTo: (lat: number, lng: number, altitude?: number) => void;
+  zoomBy: (factor: number) => void;
   launchFireworks: (targets: FireworkTarget[], salvosPerTarget?: number) => void;
 }
 
@@ -26,6 +28,7 @@ interface GlobeCanvasProps {
   midnightLng: number;
   crossing: MidnightCrossing | null;
   globeTheme: GlobeTheme;
+  soundEnabled: boolean;
   pulses: Pulse[];
   latestIncoming: Pulse | null;
   lockToWave: boolean;
@@ -60,6 +63,7 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
     midnightLng,
     crossing,
     globeTheme,
+    soundEnabled,
     pulses,
     latestIncoming,
     lockToWave,
@@ -70,6 +74,8 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
   const containerRef = useRef<HTMLDivElement | null>(null);
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
   const fireworksRef = useRef<GlobeFireworksManager | null>(null);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
   const initializedViewRef = useRef(false);
 
   const [size, setSize] = useState<{ width: number; height: number }>(() => ({
@@ -225,8 +231,17 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
     const scene = globe.scene();
     if (!scene) return;
 
-    const manager = new GlobeFireworksManager(scene, (lat, lng, alt = 0) =>
-      globe.getCoords(lat, lng, alt)
+    const manager = new GlobeFireworksManager(
+      scene,
+      (lat, lng, alt = 0) => globe.getCoords(lat, lng, alt),
+      {
+        onLaunch: () => {
+          if (soundEnabledRef.current) chronometerAudio.playFireworkLaunch();
+        },
+        onBurst: () => {
+          if (soundEnabledRef.current) chronometerAudio.playFireworkBurst();
+        },
+      }
     );
     fireworksRef.current = manager;
     return () => {
@@ -237,12 +252,20 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
     };
   }, []);
 
-  // Expose flyTo & launchFireworks imperatively
+  // Expose flyTo, zoomBy & launchFireworks imperatively
   useImperativeHandle(
     ref,
     () => ({
-      flyTo(lat: number, lng: number, altitude: number = 1.65) {
-        globeRef.current?.pointOfView({ lat, lng, altitude }, 950);
+      flyTo(lat: number, lng: number, altitude?: number) {
+        const defaultAlt = window.innerWidth < 768 ? 2.1 : 1.65;
+        globeRef.current?.pointOfView({ lat, lng, altitude: altitude ?? defaultAlt }, 900);
+      },
+      zoomBy(factor: number) {
+        const globe = globeRef.current;
+        if (!globe) return;
+        const curr = globe.pointOfView();
+        const nextAlt = Math.max(0.55, Math.min(3.8, (curr.altitude ?? 2.3) * factor));
+        globe.pointOfView({ lat: curr.lat, lng: curr.lng, altitude: nextAlt }, 260);
       },
       launchFireworks(targets: FireworkTarget[], salvosPerTarget: number = 3) {
         fireworksRef.current?.launchSalvo(
@@ -255,7 +278,7 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
     [globeTheme]
   );
 
-  // Initial camera orientation & manual drag listener to disengage wave lock
+  // Initial camera orientation & touch/pinch/mouse controls setup
   useEffect(() => {
     const globe = globeRef.current;
     if (!globe) return;
@@ -264,9 +287,18 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
     if (controls) {
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
-      controls.minDistance = 140;
-      controls.maxDistance = 520;
+      controls.enableZoom = true;
+      controls.zoomSpeed = 1.15;
+      controls.rotateSpeed = 0.65;
+      controls.minDistance = 118;
+      controls.maxDistance = 480;
       controls.enablePan = false;
+      if ('touches' in controls && controls.touches) {
+        controls.touches = {
+          ONE: THREE.TOUCH.ROTATE,
+          TWO: THREE.TOUCH.DOLLY_ROTATE,
+        };
+      }
 
       const handleStart = () => {
         onUserInteract();
@@ -275,7 +307,8 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
 
       if (!initializedViewRef.current) {
         initializedViewRef.current = true;
-        globe.pointOfView({ lat: 15, lng: midnightLng, altitude: 2.3 }, 0);
+        const startAlt = window.innerWidth < 768 ? 2.85 : 2.3;
+        globe.pointOfView({ lat: 15, lng: midnightLng, altitude: startAlt }, 0);
       }
 
       return () => {
@@ -288,7 +321,8 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
   // Gently follow the midnight meridian when LOCK TO WAVE is enabled
   useEffect(() => {
     if (!lockToWave || !initializedViewRef.current) return;
-    globeRef.current?.pointOfView({ lat: 15, lng: midnightLng, altitude: 2.3 }, 600);
+    const targetAlt = window.innerWidth < 768 ? 2.85 : 2.3;
+    globeRef.current?.pointOfView({ lat: 15, lng: midnightLng, altitude: targetAlt }, 600);
   }, [lockToWave, midnightLng]);
 
   // Spawn expanding ring (6s TTL) and floating callout (10s TTL, max 3) on each incoming pulse
@@ -380,13 +414,15 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
   return (
     <div
       ref={containerRef}
+      className="zz-globe-stage"
       style={{
         position: 'fixed',
         inset: 0,
         width: '100vw',
-        height: '100vh',
+        height: '100dvh',
         backgroundColor: palette.void,
         cursor: 'grab',
+        touchAction: 'none',
       }}
       onPointerDown={(e) => {
         e.currentTarget.style.cursor = 'grabbing';

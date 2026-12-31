@@ -56,7 +56,7 @@ export function PulseFeed({ pulses, onSelectPulse }: PulseFeedProps) {
       </button>
 
       {open && (
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <div className="zz-feed-list zz-scroll">
           {recent.length === 0 ? (
             <div
               style={{
@@ -72,7 +72,12 @@ export function PulseFeed({ pulses, onSelectPulse }: PulseFeedProps) {
               <button
                 key={pulse.id}
                 type="button"
-                onClick={() => onSelectPulse(pulse)}
+                onClick={() => {
+                  onSelectPulse(pulse);
+                  if (window.innerWidth <= 900) {
+                    setOpen(false);
+                  }
+                }}
                 style={{
                   textAlign: 'left',
                   padding: '8px 10px',

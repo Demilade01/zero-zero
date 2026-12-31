@@ -320,6 +320,8 @@ export function BroadcastBar({
           </div>
 
           <input
+            id="zz-username"
+            name="username"
             type="text"
             value={handleInput}
             maxLength={MAX_USERNAME_LENGTH}
@@ -328,7 +330,7 @@ export function BroadcastBar({
               if (localError) setLocalError(null);
               if (error) onClearError();
             }}
-            placeholder={isCompact ? 'Claim @username...' : 'Choose a @username to broadcast...'}
+            placeholder={isCompact ? 'username' : 'Choose a username to broadcast...'}
             aria-label="Choose a username"
             autoComplete="off"
             spellCheck={false}
@@ -468,6 +470,8 @@ export function BroadcastBar({
           </button>
 
           <input
+            id="zz-message"
+            name="message"
             type="text"
             value={message}
             maxLength={MAX_MESSAGE_LENGTH}

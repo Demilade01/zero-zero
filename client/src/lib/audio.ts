@@ -167,6 +167,118 @@ class ChronometerAudio {
       osc.stop(now + 0.65);
     });
   }
+
+  /** Soft ascending whoosh when a 3D firework rocket lifts off the globe. */
+  public playFireworkLaunch(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const duration = 0.28;
+    const bufferSize = Math.floor(ctx.sampleRate * duration);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i += 1) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(3.2, now);
+    filter.frequency.setValueAtTime(650, now);
+    filter.frequency.exponentialRampToValueAtTime(2400, now + duration);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.032, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + duration + 0.02);
+  }
+
+  /** Synchronized distant firework thump + sparkling crackle pops on detonation. */
+  public playFireworkBurst(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+
+    // 1. Warm sub-bass detonation thump
+    const thump = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(115 + Math.random() * 25, now);
+    thump.frequency.exponentialRampToValueAtTime(36, now + 0.17);
+    thumpGain.gain.setValueAtTime(0.095, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+    thump.connect(thumpGain);
+    thumpGain.connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.21);
+
+    // 2. Soft air-bloom noise burst
+    const bloomDur = 0.26;
+    const bloomLen = Math.floor(ctx.sampleRate * bloomDur);
+    const bloomBuf = ctx.createBuffer(1, bloomLen, ctx.sampleRate);
+    const bloomData = bloomBuf.getChannelData(0);
+    for (let i = 0; i < bloomLen; i += 1) {
+      bloomData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bloomLen, 1.8);
+    }
+    const bloom = ctx.createBufferSource();
+    bloom.buffer = bloomBuf;
+
+    const bloomFilter = ctx.createBiquadFilter();
+    bloomFilter.type = 'lowpass';
+    bloomFilter.frequency.setValueAtTime(1600, now);
+    bloomFilter.frequency.exponentialRampToValueAtTime(340, now + bloomDur);
+
+    const bloomGain = ctx.createGain();
+    bloomGain.gain.setValueAtTime(0.055, now);
+    bloomGain.gain.exponentialRampToValueAtTime(0.0001, now + bloomDur);
+
+    bloom.connect(bloomFilter);
+    bloomFilter.connect(bloomGain);
+    bloomGain.connect(ctx.destination);
+    bloom.start(now);
+    bloom.stop(now + bloomDur + 0.02);
+
+    // 3. Staggered delicate high-sparkle crackle pops
+    const popCount = 4;
+    for (let p = 0; p < popCount; p += 1) {
+      const offset = 0.05 + p * 0.075 + Math.random() * 0.05;
+      const popDur = 0.028;
+      const popLen = Math.floor(ctx.sampleRate * popDur);
+      const popBuf = ctx.createBuffer(1, popLen, ctx.sampleRate);
+      const popData = popBuf.getChannelData(0);
+      for (let i = 0; i < popLen; i += 1) {
+        popData[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / popLen, 2.5);
+      }
+
+      const pop = ctx.createBufferSource();
+      pop.buffer = popBuf;
+
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(2800 + Math.random() * 1400, now + offset);
+
+      const popGain = ctx.createGain();
+      popGain.gain.setValueAtTime(0.026, now + offset);
+      popGain.gain.exponentialRampToValueAtTime(0.0001, now + offset + popDur);
+
+      pop.connect(hp);
+      hp.connect(popGain);
+      popGain.connect(ctx.destination);
+      pop.start(now + offset);
+      pop.stop(now + offset + popDur + 0.01);
+    }
+  }
 }
 
 export const chronometerAudio = new ChronometerAudio();
