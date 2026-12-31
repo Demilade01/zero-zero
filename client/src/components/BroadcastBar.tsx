@@ -142,6 +142,12 @@ export function BroadcastBar({
     }
     setLocalError(null);
     onClearError();
+    // Unchanged handle: nothing to claim, and `username` won't change to close the form for us
+    if (cleaned === username) {
+      setEditingHandle(false);
+      setHandleInput('');
+      return;
+    }
     onClaimUsername(cleaned);
   };
 
