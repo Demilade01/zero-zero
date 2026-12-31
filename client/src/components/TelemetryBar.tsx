@@ -34,6 +34,7 @@ interface TelemetryBarProps {
   onChangeSpeed: (speed: SimSpeed) => void;
   onScrub: (value: number) => void;
   onTriggerDemoPulse: () => void;
+  onTriggerFireworks: () => void;
 }
 
 const SPEEDS: SimSpeed[] = [1, 300, 1800];
@@ -66,6 +67,7 @@ export function TelemetryBar({
   onChangeSpeed,
   onScrub,
   onTriggerDemoPulse,
+  onTriggerFireworks,
 }: TelemetryBarProps) {
   const dotClass =
     status === 'LIVE'
@@ -300,15 +302,26 @@ export function TelemetryBar({
               ))}
             </div>
 
-            <button
-              type="button"
-              className="zz-btn zz-btn-invert-hover"
-              onClick={onTriggerDemoPulse}
-              style={{ padding: '4px 8px', fontSize: '10px' }}
-            >
-              <SymbolIcon width={11} height={11} />
-              <span>DEMO PULSE</span>
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <button
+                type="button"
+                className="zz-btn zz-btn-invert-hover"
+                onClick={onTriggerFireworks}
+                style={{ padding: '4px 8px', fontSize: '10px' }}
+              >
+                <span>FIREWORKS</span>
+              </button>
+
+              <button
+                type="button"
+                className="zz-btn zz-btn-invert-hover"
+                onClick={onTriggerDemoPulse}
+                style={{ padding: '4px 8px', fontSize: '10px' }}
+              >
+                <SymbolIcon width={11} height={11} />
+                <span>DEMO PULSE</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

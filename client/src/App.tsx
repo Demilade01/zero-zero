@@ -6,6 +6,7 @@ import {
   CITIES,
   detectUserCity,
   findNearestCity,
+  getCitiesForOffset,
   getUtcOffsetForTimeZone,
 } from './data/cities';
 import { useMidnightClock, type UserLocationHint } from './hooks/useMidnightClock';
@@ -60,11 +61,14 @@ export function App() {
   const [lockToWave, setLockToWave] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [globeTheme, setGlobeTheme] = useState<GlobeTheme>(readInitialTheme);
-  const [gpsLocationOverride, setGpsLocationOverride] = useState<UserLocationHint | null>(null);
+  const [gpsLocationOverride, setGpsLocationOverride] = useState<
+    (UserLocationHint & { lat: number; lng: number }) | null
+  >(null);
+  const prevLocalCrossedRef = useRef<boolean | null>(null);
 
   const socket = usePulseSocket();
 
-  const userLocation = useMemo<UserLocationHint>(() => {
+  const userLocation = useMemo<UserLocationHint & { lat: number; lng: number }>(() => {
     if (gpsLocationOverride) return gpsLocationOverride;
 
     const detected = socket.detectedLocation;
@@ -73,7 +77,12 @@ export function App() {
       if (detected.timeZone) {
         const tzOffset = getUtcOffsetForTimeZone(detected.timeZone, new Date(TARGET_NEW_YEAR_UTC));
         if (tzOffset !== null) {
-          return { city: detected.city, offsetHours: tzOffset };
+          return {
+            city: detected.city,
+            offsetHours: tzOffset,
+            lat: detected.lat,
+            lng: detected.lng,
+          };
         }
       }
       // 2. Fallback to matching city or nearest catalog city's real UTC offset
@@ -81,7 +90,12 @@ export function App() {
         (c) => c.name.toLowerCase() === detected.city.toLowerCase()
       );
       const nearest = exactCity ?? findNearestCity(detected.lat, detected.lng);
-      return { city: detected.city, offsetHours: nearest.utcOffset };
+      return {
+        city: detected.city,
+        offsetHours: nearest.utcOffset,
+        lat: detected.lat,
+        lng: detected.lng,
+      };
     }
 
     // 3. Local dev fallback (loopback IP): browser OS timezone + matching city
@@ -90,10 +104,39 @@ export function App() {
     return {
       city: fallback.name,
       offsetHours,
+      lat: fallback.lat,
+      lng: fallback.lng,
     };
   }, [gpsLocationOverride, socket.detectedLocation]);
 
   const clock = useMidnightClock(socket.serverTimeOffset, userLocation);
+
+  // Launch a 5-salvo grand firework finale right over the visitor's own city when their local 00:00 hits
+  useEffect(() => {
+    const prev = prevLocalCrossedRef.current;
+    prevLocalCrossedRef.current = clock.localZone.hasCrossed;
+    if (prev === false && clock.localZone.hasCrossed) {
+      globeRef.current?.launchFireworks(
+        [{ lat: userLocation.lat, lng: userLocation.lng }],
+        5
+      );
+      if (soundEnabled) {
+        chronometerAudio.playMidnightChime();
+      }
+    }
+  }, [clock.localZone.hasCrossed, userLocation.lat, userLocation.lng, soundEnabled]);
+
+  const handleTriggerFireworks = useCallback(() => {
+    const offset = Math.max(-12, Math.min(14, Math.round(clock.activeOffset)));
+    const targets = getCitiesForOffset(offset, 3).map((c) => ({ lat: c.lat, lng: c.lng }));
+    globeRef.current?.launchFireworks(
+      targets.length > 0 ? targets : [{ lat: userLocation.lat, lng: userLocation.lng }],
+      3
+    );
+    if (soundEnabled) {
+      chronometerAudio.playMidnightChime();
+    }
+  }, [clock.activeOffset, userLocation.lat, userLocation.lng, soundEnabled]);
 
   // Sync active theme to <html data-theme="..."> and localStorage
   useEffect(() => {
@@ -195,6 +238,7 @@ export function App() {
         onTriggerDemoPulse={() =>
           socket.triggerDemoPulse(clock.simEnabled ? clock.midnightLng : undefined)
         }
+        onTriggerFireworks={handleTriggerFireworks}
         pulses={socket.pulses}
         onSelectPulse={handleSelectPulse}
         detectedLocation={socket.detectedLocation}
@@ -204,7 +248,15 @@ export function App() {
         onClaimUsername={socket.claimUsername}
         onReleaseUsername={socket.releaseUsername}
         onReclaimSession={socket.reclaimSession}
-        onGpsLocated={(city, offsetHours) => setGpsLocationOverride({ city, offsetHours })}
+        onGpsLocated={(city, offsetHours) => {
+          const matched = CITIES.find((c) => c.name === city) ?? detectUserCity();
+          setGpsLocationOverride({
+            city,
+            offsetHours,
+            lat: matched.lat,
+            lng: matched.lng,
+          });
+        }}
         onSendPulse={socket.sendPulse}
       />
     </main>

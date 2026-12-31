@@ -31,6 +31,7 @@ interface HudOverlayProps {
   onChangeSpeed: (speed: SimSpeed) => void;
   onScrub: (value: number) => void;
   onTriggerDemoPulse: () => void;
+  onTriggerFireworks: () => void;
   pulses: Pulse[];
   onSelectPulse: (pulse: Pulse) => void;
   detectedLocation: DetectedLocation | null;
@@ -76,6 +77,7 @@ export function HudOverlay(props: HudOverlayProps) {
           onChangeSpeed={props.onChangeSpeed}
           onScrub={props.onScrub}
           onTriggerDemoPulse={props.onTriggerDemoPulse}
+          onTriggerFireworks={props.onTriggerFireworks}
         />
       </div>
 
