@@ -146,6 +146,21 @@ select:focus-visible {
   }
 }
 
+@keyframes zz-banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.zz-crossing-banner {
+  animation: zz-banner-in 180ms var(--zz-ease) forwards;
+}
+
 /* HUD Container */
 .zz-hud {
   position: fixed;
@@ -314,7 +329,8 @@ select:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zz-dot-live {
+  .zz-dot-live,
+  .zz-crossing-banner {
     animation: none;
   }
   .zz-btn {

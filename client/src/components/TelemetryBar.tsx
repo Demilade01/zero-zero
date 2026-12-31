@@ -1,4 +1,4 @@
-import { PauseIcon, PlayIcon, SymbolIcon } from '@radix-ui/react-icons';
+import { PauseIcon, PlayIcon, SpeakerLoudIcon, SpeakerOffIcon, SymbolIcon } from '@radix-ui/react-icons';
 import { SIM_END_UTC, SIM_START_UTC, type ConnectionStatus } from '@shared/types';
 import type { SimSpeed } from '../hooks/useMidnightClock';
 
@@ -8,6 +8,8 @@ interface TelemetryBarProps {
   totalZones: number;
   onlineCount: number;
   status: ConnectionStatus;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   simEnabled: boolean;
   simPlaying: boolean;
   simSpeed: SimSpeed;
@@ -36,6 +38,8 @@ export function TelemetryBar({
   totalZones,
   onlineCount,
   status,
+  soundEnabled,
+  onToggleSound,
   simEnabled,
   simPlaying,
   simSpeed,
@@ -96,6 +100,27 @@ export function TelemetryBar({
           <span style={{ color: 'var(--zz-ink-3)' }}>NODES</span>
           <span style={{ color: 'var(--zz-ink-1)' }}>{onlineCount}</span>
         </div>
+
+        <button
+          type="button"
+          onClick={onToggleSound}
+          aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? 'Mute chronometer audio' : 'Enable chronometer audio'}
+          title={soundEnabled ? 'Audio cues ON' : 'Audio cues muted'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0 10px',
+            border: 'none',
+            borderRight: '1px solid var(--zz-border)',
+            background: soundEnabled ? 'var(--zz-surface-elevated)' : 'transparent',
+            color: soundEnabled ? 'var(--zz-ink-1)' : 'var(--zz-ink-3)',
+            cursor: 'pointer',
+          }}
+        >
+          {soundEnabled ? <SpeakerLoudIcon width={13} height={13} /> : <SpeakerOffIcon width={13} height={13} />}
+        </button>
 
         <button
           type="button"
