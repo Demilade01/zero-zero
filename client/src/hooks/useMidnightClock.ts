@@ -21,6 +21,20 @@ export interface NextZoneInfo {
   formattedCountdown: string;
 }
 
+export interface LocalZoneInfo {
+  city: string;
+  offsetHours: number;
+  label: string;
+  msRemaining: number;
+  hasCrossed: boolean;
+  formattedCountdown: string;
+}
+
+export interface UserLocationHint {
+  city: string;
+  offsetHours: number;
+}
+
 export interface MidnightCrossing {
   id: number;
   offset: number;
@@ -80,7 +94,16 @@ function computeNextZone(effectiveUtcNow: number, activeOffset: number): NextZon
   };
 }
 
-export function useMidnightClock(serverTimeOffset: number) {
+function formatOffsetLabel(offsetHours: number): string {
+  const sign = offsetHours >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetHours);
+  const whole = Math.floor(abs);
+  const mins = Math.round((abs - whole) * 60);
+  if (mins === 0) return `UTC${sign}${whole}`;
+  return `UTC${sign}${whole}:${String(mins).padStart(2, '0')}`;
+}
+
+export function useMidnightClock(serverTimeOffset: number, userLocation?: UserLocationHint) {
   const [simEnabled, setSimEnabled] = useState(false);
   const [simPlaying, setSimPlaying] = useState(false);
   const [simSpeed, setSimSpeed] = useState<SimSpeed>(300);
@@ -143,10 +166,25 @@ export function useMidnightClock(serverTimeOffset: number) {
     );
 
     const nextZone = computeNextZone(effectiveUtcNow, activeOffset);
+
+    const localOffsetHours =
+      userLocation?.offsetHours ?? -new Date(2027, 0, 1, 0, 0, 0).getTimezoneOffset() / 60;
+    const localTargetEpoch = TARGET_NEW_YEAR_UTC - localOffsetHours * 3_600_000;
+    const localMsRemaining = Math.max(0, localTargetEpoch - effectiveUtcNow);
+    const localZone: LocalZoneInfo = {
+      city: userLocation?.city ?? 'LOCAL',
+      offsetHours: localOffsetHours,
+      label: formatOffsetLabel(localOffsetHours),
+      msRemaining: localMsRemaining,
+      hasCrossed: effectiveUtcNow >= localTargetEpoch,
+      formattedCountdown: formatHms(localMsRemaining),
+    };
+
     const isFinalTenSeconds =
-      nextZone.status !== 'COMPLETE' &&
-      nextZone.msRemaining > 0 &&
-      nextZone.msRemaining <= 10_000;
+      (nextZone.status !== 'COMPLETE' &&
+        nextZone.msRemaining > 0 &&
+        nextZone.msRemaining <= 10_000) ||
+      (!localZone.hasCrossed && localZone.msRemaining > 0 && localZone.msRemaining <= 10_000);
 
     // Quantize to 0.25h steps so globe country polygons only recolor when the sweep visibly advances
     const quantizedOffset = Math.round(activeOffset * 4) / 4;
@@ -160,9 +198,10 @@ export function useMidnightClock(serverTimeOffset: number) {
       totalZones: TOTAL_ZONES,
       progressPercent,
       nextZone,
+      localZone,
       isFinalTenSeconds,
     };
-  }, [effectiveUtcNow]);
+  }, [effectiveUtcNow, userLocation?.city, userLocation?.offsetHours]);
 
   // Detect forward integer timezone crossings (live or while scrubbing/playing in SIMULATE)
   useEffect(() => {

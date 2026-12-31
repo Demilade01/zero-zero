@@ -1,5 +1,5 @@
 import type { ConnectionStatus, DetectedLocation, Pulse, SubmitPulsePayload } from '@shared/types';
-import type { MidnightCrossing, NextZoneInfo, SimSpeed } from '../hooks/useMidnightClock';
+import type { LocalZoneInfo, MidnightCrossing, NextZoneInfo, SimSpeed } from '../hooks/useMidnightClock';
 import type { GlobeTheme } from './GlobeCanvas';
 import { CountdownPanel } from './CountdownPanel';
 import { TelemetryBar } from './TelemetryBar';
@@ -9,6 +9,7 @@ import { MidnightBanner } from './MidnightBanner';
 
 interface HudOverlayProps {
   nextZone: NextZoneInfo;
+  localZone: LocalZoneInfo;
   crossing: MidnightCrossing | null;
   lockToWave: boolean;
   onToggleLock: () => void;
@@ -46,6 +47,7 @@ export function HudOverlay(props: HudOverlayProps) {
       <div className="zz-hud-top">
         <CountdownPanel
           nextZone={props.nextZone}
+          localZone={props.localZone}
           lockToWave={props.lockToWave}
           onToggleLock={props.onToggleLock}
         />
