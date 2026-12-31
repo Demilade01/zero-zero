@@ -1,7 +1,8 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Pulse } from '@shared/types';
 import type { GlobeCanvasHandle, GlobeTheme } from './components/GlobeCanvas';
 import { HudOverlay } from './components/HudOverlay';
+import { detectUserCity } from './data/cities';
 import { useMidnightClock } from './hooks/useMidnightClock';
 import { usePulseSocket } from './hooks/usePulseSocket';
 import { chronometerAudio } from './lib/audio';
@@ -56,7 +57,17 @@ export function App() {
   const [globeTheme, setGlobeTheme] = useState<GlobeTheme>(readInitialTheme);
 
   const socket = usePulseSocket();
-  const clock = useMidnightClock(socket.serverTimeOffset);
+
+  const userLocation = useMemo(() => {
+    const fallback = detectUserCity();
+    const offsetHours = -new Date(2027, 0, 1, 0, 0, 0).getTimezoneOffset() / 60;
+    return {
+      city: socket.detectedLocation?.city ?? fallback.name,
+      offsetHours,
+    };
+  }, [socket.detectedLocation?.city]);
+
+  const clock = useMidnightClock(socket.serverTimeOffset, userLocation);
 
   // Sync active theme to <html data-theme="..."> and localStorage
   useEffect(() => {
@@ -134,6 +145,7 @@ export function App() {
 
       <HudOverlay
         nextZone={clock.nextZone}
+        localZone={clock.localZone}
         crossing={clock.crossing}
         lockToWave={lockToWave}
         onToggleLock={() => setLockToWave((v) => !v)}
