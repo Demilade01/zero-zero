@@ -30,5 +30,28 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    chunkSizeWarningLimit: 2000,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('world-atlas') || id.includes('topojson-client')) {
+            return 'vendor-geo';
+          }
+          if (
+            id.includes('react-globe.gl') ||
+            id.includes('globe.gl') ||
+            id.includes('three') ||
+            id.includes('d3-')
+          ) {
+            return 'vendor-3d';
+          }
+          if (id.includes('react') || id.includes('@radix-ui')) {
+            return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });
