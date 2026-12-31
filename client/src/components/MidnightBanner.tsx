@@ -39,7 +39,7 @@ export function MidnightBanner({ crossing }: MidnightBannerProps) {
           whiteSpace: 'nowrap',
         }}
       >
-        00:00 // 2027
+        00:00 // HAPPY NEW YEAR 2027
       </span>
 
       <span

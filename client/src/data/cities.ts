@@ -224,3 +224,44 @@ export function findNearestCity(lat: number, lng: number): City {
   }
   return best;
 }
+
+/** Return up to `limit` flagship cities for an integer UTC offset (+14 down to -12). */
+export function getCitiesForOffset(offset: number, limit: number = 3): City[] {
+  const repNames = REPRESENTATIVE_CITIES_BY_OFFSET[offset] ?? [];
+  const picked: City[] = [];
+
+  for (const name of repNames) {
+    const found = CITIES.find((c) => c.name === name);
+    if (found) picked.push(found);
+    if (picked.length >= limit) return picked;
+  }
+
+  for (const city of CITIES) {
+    if (Math.round(city.utcOffset) === offset && !picked.includes(city)) {
+      picked.push(city);
+      if (picked.length >= limit) break;
+    }
+  }
+  return picked;
+}
+
+/**
+ * Return up to `limit` flagship cities from the zones that have most recently
+ * crossed midnight into 2027 (i.e. offsets >= activeOffset, closest to the wave first).
+ */
+export function getRecentlyCrossedCities(activeOffset: number, limit: number = 3): City[] {
+  if (activeOffset > 14) return [];
+  const startOffset = Math.min(14, Math.max(-12, Math.ceil(activeOffset)));
+  const result: City[] = [];
+
+  for (let off = startOffset; off <= 14 && result.length < limit; off += 1) {
+    const cities = getCitiesForOffset(off, 1);
+    for (const c of cities) {
+      if (!result.includes(c)) {
+        result.push(c);
+        if (result.length >= limit) break;
+      }
+    }
+  }
+  return result;
+}

@@ -333,6 +333,58 @@ select:focus-visible {
   margin-right: 6px;
 }
 
+/* Animated HAPPY NEW YEAR 2027 globe callouts on crossed locations */
+@keyframes zz-hny-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -105%) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -145%) scale(1);
+  }
+}
+
+@keyframes zz-hny-float {
+  0%,
+  100% {
+    transform: translate(-50%, -145%);
+  }
+  50% {
+    transform: translate(-50%, -162%);
+  }
+}
+
+.zz-hny-tag {
+  background-color: var(--zz-surface-1);
+  border: 1px solid var(--zz-ink-1);
+  border-radius: var(--zz-radius);
+  padding: 5px 9px;
+  pointer-events: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--zz-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--zz-ink-1);
+  animation: zz-hny-in 260ms var(--zz-ease) forwards,
+    zz-hny-float 3.2s var(--zz-ease) 260ms infinite;
+}
+
+.zz-hny-tag-burst {
+  background-color: var(--zz-btn-inv-bg, var(--zz-zero));
+  color: var(--zz-btn-inv-fg, var(--zz-void));
+  border-color: var(--zz-btn-inv-bg, var(--zz-zero));
+}
+
+.zz-hny-tag-city {
+  opacity: 0.72;
+}
+
 @media (max-width: 1080px) {
   .zz-hud-bottom {
     flex-direction: column;
@@ -382,8 +434,12 @@ select:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .zz-dot-live,
-  .zz-crossing-banner {
+  .zz-crossing-banner,
+  .zz-hny-tag {
     animation: none;
+  }
+  .zz-hny-tag {
+    transform: translate(-50%, -145%);
   }
   .zz-btn,
   .zz-panel {
