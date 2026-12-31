@@ -1,25 +1,44 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ChevronUpIcon, CornerBottomLeftIcon, MagnifyingGlassIcon } from '@radix-ui/react-icons';
-import { MAX_MESSAGE_LENGTH, type City, type ConnectionStatus, type SubmitPulsePayload } from '@shared/types';
-import { CITIES, detectUserCity, formatUtcOffset } from '../data/cities';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CornerBottomLeftIcon, TargetIcon } from '@radix-ui/react-icons';
+import {
+  MAX_MESSAGE_LENGTH,
+  type ConnectionStatus,
+  type DetectedLocation,
+  type LocationSource,
+  type SubmitPulsePayload,
+} from '@shared/types';
+import { detectUserCity, findNearestCity } from '../data/cities';
 
 interface BroadcastBarProps {
   status: ConnectionStatus;
+  detectedLocation: DetectedLocation | null;
   error: string | null;
   onClearError: () => void;
   onSend: (payload: SubmitPulsePayload) => boolean;
 }
 
-export function BroadcastBar({ status, error, onClearError, onSend }: BroadcastBarProps) {
-  const [city, setCity] = useState<City>(() => detectUserCity());
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [search, setSearch] = useState('');
+interface VerifiedLocation {
+  city: string;
+  country: string;
+  lat: number;
+  lng: number;
+  source: LocationSource;
+}
+
+export function BroadcastBar({
+  status,
+  detectedLocation,
+  error,
+  onClearError,
+  onSend,
+}: BroadcastBarProps) {
+  const [fallbackCity] = useState(() => detectUserCity());
+  const [gpsLocation, setGpsLocation] = useState<VerifiedLocation | null>(null);
+  const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [isCompact, setIsCompact] = useState(() => window.innerWidth <= 520);
 
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const lastSubmittedRef = useRef<{ text: string; at: number } | null>(null);
 
   useEffect(() => {
@@ -37,40 +56,56 @@ export function BroadcastBar({ status, error, onClearError, onSend }: BroadcastB
     }
   }, [error, message.length]);
 
-  useEffect(() => {
-    if (pickerOpen) {
-      window.setTimeout(() => searchInputRef.current?.focus(), 0);
+  const activeLocation: VerifiedLocation = gpsLocation
+    ? gpsLocation
+    : detectedLocation
+      ? {
+          city: detectedLocation.city,
+          country: detectedLocation.country,
+          lat: detectedLocation.lat,
+          lng: detectedLocation.lng,
+          source: 'ip',
+        }
+      : {
+          city: fallbackCity.name,
+          country: fallbackCity.country,
+          lat: fallbackCity.lat,
+          lng: fallbackCity.lng,
+          source: 'tz',
+        };
+
+  const handleRequestGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocalError('Geolocation is not supported in this browser.');
+      return;
     }
-  }, [pickerOpen]);
 
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
-        setPickerOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPickerOpen(false);
-    };
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [pickerOpen]);
-
-  const filteredCities = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return CITIES;
-    return CITIES.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.country.toLowerCase().includes(q) ||
-        formatUtcOffset(c.utcOffset).toLowerCase().includes(q)
+    setLocating(true);
+    setLocalError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        const nearest = findNearestCity(latitude, longitude);
+        setGpsLocation({
+          city: nearest.name,
+          country: nearest.country,
+          lat: latitude,
+          lng: longitude,
+          source: 'gps',
+        });
+        setLocating(false);
+      },
+      (geoErr) => {
+        setLocating(false);
+        if (geoErr.code === geoErr.PERMISSION_DENIED) {
+          setLocalError('Location permission denied. Using network location.');
+        } else {
+          setLocalError('Could not lock GPS coordinates. Using network location.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60_000 }
     );
-  }, [search]);
+  };
 
   const displayedError = localError ?? error;
 
@@ -90,10 +125,13 @@ export function BroadcastBar({ status, error, onClearError, onSend }: BroadcastB
     onClearError();
 
     const ok = onSend({
-      city: city.name,
-      country: city.country,
-      lat: city.lat,
-      lng: city.lng,
+      city: activeLocation.city,
+      country: activeLocation.country,
+      lat: activeLocation.lat,
+      lng: activeLocation.lng,
+      ...(activeLocation.source === 'gps'
+        ? { gps: { lat: activeLocation.lat, lng: activeLocation.lng } }
+        : {}),
       message: trimmed,
     });
     if (ok) {
@@ -102,9 +140,15 @@ export function BroadcastBar({ status, error, onClearError, onSend }: BroadcastB
     }
   };
 
+  const sourceTag =
+    activeLocation.source === 'gps'
+      ? 'GPS'
+      : activeLocation.source === 'ip'
+        ? 'IP'
+        : 'LOCAL';
+
   return (
     <div
-      ref={wrapperRef}
       style={{
         position: 'relative',
         width: 'min(640px, 100%)',
@@ -129,109 +173,6 @@ export function BroadcastBar({ status, error, onClearError, onSend }: BroadcastB
         </div>
       )}
 
-      {pickerOpen && (
-        <div
-          className="zz-panel"
-          role="listbox"
-          aria-label="Select broadcast city"
-          style={{
-            position: 'absolute',
-            bottom: 'calc(100% + 8px)',
-            left: 0,
-            width: 'min(320px, 100%)',
-            maxHeight: '280px',
-            display: 'flex',
-            flexDirection: 'column',
-            backgroundColor: 'var(--zz-surface-elevated)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '8px 10px',
-              borderBottom: '1px solid var(--zz-border)',
-            }}
-          >
-            <MagnifyingGlassIcon width={13} height={13} color="var(--zz-ink-3)" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search city or country..."
-              style={{
-                flex: 1,
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--zz-ink-1)',
-                fontFamily: 'var(--zz-font-sans)',
-                fontSize: '12px',
-                outline: 'none',
-              }}
-            />
-          </div>
-
-          <div className="zz-scroll" style={{ overflowY: 'auto', flex: 1 }}>
-            {filteredCities.length === 0 ? (
-              <div style={{ padding: '12px 10px', fontSize: '12px', color: 'var(--zz-ink-3)' }}>
-                No matching cities.
-              </div>
-            ) : (
-              filteredCities.map((item) => {
-                const selected = item.name === city.name && item.country === city.country;
-                return (
-                  <button
-                    key={`${item.name}-${item.country}`}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    onClick={() => {
-                      setCity(item);
-                      setPickerOpen(false);
-                      setSearch('');
-                    }}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      padding: '8px 10px',
-                      border: 'none',
-                      borderBottom: '1px solid var(--zz-border)',
-                      background: selected ? 'var(--zz-zero)' : 'transparent',
-                      color: selected ? 'var(--zz-void)' : 'var(--zz-ink-1)',
-                      cursor: 'pointer',
-                      fontFamily: 'var(--zz-font-sans)',
-                      fontSize: '12px',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <span>
-                      {item.name}{' '}
-                      <span style={{ color: selected ? 'var(--zz-void)' : 'var(--zz-ink-3)' }}>
-                        · {item.country}
-                      </span>
-                    </span>
-                    <span
-                      className="zz-tabular"
-                      style={{
-                        fontSize: '10px',
-                        color: selected ? 'var(--zz-void)' : 'var(--zz-ink-2)',
-                      }}
-                    >
-                      {formatUtcOffset(item.utcOffset)}
-                    </span>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
       <form
         onSubmit={handleSubmit}
         className="zz-panel"
@@ -242,32 +183,67 @@ export function BroadcastBar({ status, error, onClearError, onSend }: BroadcastB
           width: '100%',
         }}
       >
-        <button
-          type="button"
-          onClick={() => setPickerOpen((v) => !v)}
-          aria-expanded={pickerOpen}
-          title="Change broadcast city"
+        <div
+          title={
+            activeLocation.source === 'gps'
+              ? `GPS locked (${activeLocation.lat.toFixed(2)}, ${activeLocation.lng.toFixed(2)})`
+              : activeLocation.source === 'ip'
+                ? 'Verified from server IP'
+                : 'Local dev timezone fallback (public IPs resolve server-side)'
+          }
           style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            padding: '0 12px',
-            border: 'none',
+            padding: '0 10px',
             borderRight: '1px solid var(--zz-border)',
-            background: 'transparent',
             color: 'var(--zz-ink-1)',
             fontFamily: 'var(--zz-font-mono)',
             fontSize: '11px',
             fontWeight: 500,
             letterSpacing: '0.06em',
             textTransform: 'uppercase',
-            cursor: 'pointer',
             whiteSpace: 'nowrap',
             flexShrink: 0,
           }}
         >
-          <span>{city.name}</span>
-          <ChevronUpIcon width={12} height={12} color="var(--zz-ink-3)" />
+          <span
+            style={{
+              fontSize: '9px',
+              letterSpacing: '0.08em',
+              color: activeLocation.source === 'gps' ? 'var(--zz-zero)' : 'var(--zz-ink-3)',
+            }}
+          >
+            {sourceTag}
+          </span>
+          <span>{activeLocation.city}</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleRequestGps}
+          disabled={locating}
+          aria-label="Use exact GPS location"
+          title={
+            activeLocation.source === 'gps'
+              ? 'Refresh exact GPS coordinates'
+              : 'Upgrade to exact GPS location'
+          }
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '0 9px',
+            border: 'none',
+            borderRight: '1px solid var(--zz-border)',
+            background:
+              activeLocation.source === 'gps' ? 'var(--zz-surface-elevated)' : 'transparent',
+            color: activeLocation.source === 'gps' ? 'var(--zz-zero)' : 'var(--zz-ink-3)',
+            cursor: locating ? 'wait' : 'pointer',
+            flexShrink: 0,
+          }}
+        >
+          <TargetIcon width={13} height={13} />
         </button>
 
         <input

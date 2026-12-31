@@ -1,4 +1,4 @@
-import type { ConnectionStatus, Pulse, SubmitPulsePayload } from '@shared/types';
+import type { ConnectionStatus, DetectedLocation, Pulse, SubmitPulsePayload } from '@shared/types';
 import type { MidnightCrossing, NextZoneInfo, SimSpeed } from '../hooks/useMidnightClock';
 import { CountdownPanel } from './CountdownPanel';
 import { TelemetryBar } from './TelemetryBar';
@@ -29,6 +29,7 @@ interface HudOverlayProps {
   onTriggerDemoPulse: () => void;
   pulses: Pulse[];
   onSelectPulse: (pulse: Pulse) => void;
+  detectedLocation: DetectedLocation | null;
   error: string | null;
   onClearError: () => void;
   onSendPulse: (payload: SubmitPulsePayload) => boolean;
@@ -72,6 +73,7 @@ export function HudOverlay(props: HudOverlayProps) {
         <div className="zz-broadcast-slot">
           <BroadcastBar
             status={props.status}
+            detectedLocation={props.detectedLocation}
             error={props.error}
             onClearError={props.onClearError}
             onSend={props.onSendPulse}

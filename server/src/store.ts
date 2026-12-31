@@ -194,6 +194,7 @@ export class PulseStore {
       message: pulse.message,
       timestamp: pulse.timestamp ?? Date.now(),
       ...(pulse.isSimulated ? { isSimulated: true } : {}),
+      ...(pulse.locationSource ? { locationSource: pulse.locationSource } : {}),
     };
 
     this.buffer.push(record);
