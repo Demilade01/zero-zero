@@ -17,6 +17,7 @@ export interface AppServerOptions {
   simRateLimitMs?: number;
   serveStatic?: boolean;
   persistPath?: string;
+  seedSamplePulses?: boolean;
 }
 
 interface TrackedSocket extends WebSocket {
@@ -40,6 +41,7 @@ export function createAppServer(options: AppServerOptions = {}) {
     simRateLimitMs = 1_000,
     serveStatic = true,
     persistPath,
+    seedSamplePulses = true,
   } = options;
 
   const app = express();
@@ -49,7 +51,7 @@ export function createAppServer(options: AppServerOptions = {}) {
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
 
-  const store = new PulseStore(persistPath);
+  const store = new PulseStore(persistPath, { seed: seedSamplePulses });
   const rateLimiter = new RateLimiter(rateLimitMs);
   const simRateLimiter = new RateLimiter(simRateLimitMs);
 

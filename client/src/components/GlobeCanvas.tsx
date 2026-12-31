@@ -20,6 +20,7 @@ interface GlobeCanvasProps {
   quantizedOffset: number;
   midnightLng: number;
   crossing: MidnightCrossing | null;
+  satelliteMode: boolean;
   pulses: Pulse[];
   latestIncoming: Pulse | null;
   lockToWave: boolean;
@@ -47,7 +48,16 @@ function readToken(name: string): string {
 }
 
 export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(function GlobeCanvas(
-  { quantizedOffset, midnightLng, crossing, pulses, latestIncoming, lockToWave, onUserInteract },
+  {
+    quantizedOffset,
+    midnightLng,
+    crossing,
+    satelliteMode,
+    pulses,
+    latestIncoming,
+    lockToWave,
+    onUserInteract,
+  },
   ref
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -275,7 +285,13 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
         width={size.width}
         height={size.height}
         backgroundColor={palette.void}
-        globeMaterial={globeMaterial}
+        globeImageUrl={
+          satelliteMode ? 'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg' : undefined
+        }
+        bumpImageUrl={
+          satelliteMode ? 'https://unpkg.com/three-globe/example/img/earth-topology.png' : undefined
+        }
+        globeMaterial={satelliteMode ? undefined : globeMaterial}
         showGraticules={false}
         showAtmosphere
         atmosphereColor={palette.atmosphere}
@@ -285,17 +301,26 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
         polygonGeoJsonGeometry={(d: object) => (d as CountryFeature).geometry as never}
         polygonCapColor={(d: object) => {
           const state = classifyZoneState((d as CountryFeature).properties.tzOffset, quantizedOffset);
+          if (satelliteMode) {
+            if (state === 'ACTIVE_WINDOW') return 'rgba(255, 255, 255, 0.22)';
+            return state === 'IS_2027' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(7, 7, 9, 0.56)';
+          }
           if (state === 'ACTIVE_WINDOW') return palette.landActiveFill;
           return state === 'IS_2027' ? palette.land2027Fill : palette.land2026Fill;
         }}
-        polygonSideColor={() => palette.void}
+        polygonSideColor={() => (satelliteMode ? 'rgba(0, 0, 0, 0.25)' : palette.void)}
         polygonStrokeColor={(d: object) => {
           const state = classifyZoneState((d as CountryFeature).properties.tzOffset, quantizedOffset);
+          if (satelliteMode) {
+            if (state === 'ACTIVE_WINDOW') return palette.zero;
+            return state === 'IS_2027' ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.10)';
+          }
           if (state === 'ACTIVE_WINDOW') return palette.landActiveStroke;
           return state === 'IS_2027' ? palette.land2027Stroke : palette.land2026Stroke;
         }}
         polygonAltitude={(d: object) => {
           const state = classifyZoneState((d as CountryFeature).properties.tzOffset, quantizedOffset);
+          if (satelliteMode) return state === 'IS_2026' ? 0.002 : 0.004;
           return state === 'IS_2026' ? 0.005 : 0.012;
         }}
         polygonsTransitionDuration={280}

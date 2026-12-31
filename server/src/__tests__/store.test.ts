@@ -29,6 +29,12 @@ describe('PulseStore', () => {
     assert.equal(pulses[pulses.length - 1].message, 'msg-114');
     assert.equal(pulses[0].message, 'msg-15');
   });
+
+  it('starts empty when seed is false (production default)', () => {
+    const store = new PulseStore(undefined, { seed: false });
+    assert.equal(store.count(), 0);
+    assert.deepEqual(store.getAll(), []);
+  });
 });
 
 describe('buildDemoPulseInput', () => {

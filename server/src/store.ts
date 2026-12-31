@@ -120,23 +120,30 @@ function isValidPulseRecord(value: unknown): value is Pulse {
   );
 }
 
+export interface PulseStoreOptions {
+  seed?: boolean;
+}
+
 export class PulseStore {
   private buffer: Pulse[];
   private readonly persistPath?: string;
   private saveTimer: NodeJS.Timeout | null = null;
   private dirty = false;
 
-  constructor(persistPath?: string) {
+  constructor(persistPath?: string, options: PulseStoreOptions = {}) {
+    const { seed = true } = options;
     this.persistPath = persistPath;
     const loaded = persistPath ? this.loadFromDisk(persistPath) : null;
     if (loaded && loaded.length > 0) {
       this.buffer = loaded.slice(-MAX_PULSES);
-    } else {
+    } else if (seed) {
       this.buffer = seedPulses();
       if (this.persistPath) {
         this.dirty = true;
         this.flush();
       }
+    } else {
+      this.buffer = [];
     }
   }
 

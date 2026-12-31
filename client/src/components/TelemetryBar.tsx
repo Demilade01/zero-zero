@@ -1,4 +1,11 @@
-import { PauseIcon, PlayIcon, SpeakerLoudIcon, SpeakerOffIcon, SymbolIcon } from '@radix-ui/react-icons';
+import {
+  GlobeIcon,
+  PauseIcon,
+  PlayIcon,
+  SpeakerLoudIcon,
+  SpeakerOffIcon,
+  SymbolIcon,
+} from '@radix-ui/react-icons';
 import { SIM_END_UTC, SIM_START_UTC, type ConnectionStatus } from '@shared/types';
 import type { SimSpeed } from '../hooks/useMidnightClock';
 
@@ -10,6 +17,8 @@ interface TelemetryBarProps {
   status: ConnectionStatus;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  satelliteMode: boolean;
+  onToggleSatellite: () => void;
   simEnabled: boolean;
   simPlaying: boolean;
   simSpeed: SimSpeed;
@@ -40,6 +49,8 @@ export function TelemetryBar({
   status,
   soundEnabled,
   onToggleSound,
+  satelliteMode,
+  onToggleSatellite,
   simEnabled,
   simPlaying,
   simSpeed,
@@ -100,6 +111,33 @@ export function TelemetryBar({
           <span style={{ color: 'var(--zz-ink-3)' }}>NODES</span>
           <span style={{ color: 'var(--zz-ink-1)' }}>{onlineCount}</span>
         </div>
+
+        <button
+          type="button"
+          onClick={onToggleSatellite}
+          aria-pressed={satelliteMode}
+          aria-label={satelliteMode ? 'Switch to monochrome globe' : 'Switch to satellite imagery'}
+          title={satelliteMode ? 'Satellite imagery ON' : 'Toggle satellite imagery'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            padding: '0 10px',
+            border: 'none',
+            borderRight: '1px solid var(--zz-border)',
+            background: satelliteMode ? 'var(--zz-zero)' : 'transparent',
+            color: satelliteMode ? 'var(--zz-void)' : 'var(--zz-ink-2)',
+            fontFamily: 'var(--zz-font-mono)',
+            fontSize: '11px',
+            fontWeight: 500,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+          }}
+        >
+          <GlobeIcon width={12} height={12} />
+          <span>SAT</span>
+        </button>
 
         <button
           type="button"
