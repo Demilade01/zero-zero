@@ -41,6 +41,7 @@ export function App() {
   const globeRef = useRef<GlobeCanvasHandle | null>(null);
   const [lockToWave, setLockToWave] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [satelliteMode, setSatelliteMode] = useState(false);
 
   const socket = usePulseSocket();
   const clock = useMidnightClock(socket.serverTimeOffset);
@@ -90,6 +91,7 @@ export function App() {
           quantizedOffset={clock.quantizedOffset}
           midnightLng={clock.midnightLng}
           crossing={clock.crossing}
+          satelliteMode={satelliteMode}
           pulses={socket.pulses}
           latestIncoming={socket.latestIncoming}
           lockToWave={lockToWave}
@@ -109,6 +111,8 @@ export function App() {
         status={socket.status}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
+        satelliteMode={satelliteMode}
+        onToggleSatellite={() => setSatelliteMode((v) => !v)}
         simEnabled={clock.simEnabled}
         simPlaying={clock.simPlaying}
         simSpeed={clock.simSpeed}

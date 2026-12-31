@@ -18,6 +18,8 @@ interface HudOverlayProps {
   status: ConnectionStatus;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  satelliteMode: boolean;
+  onToggleSatellite: () => void;
   simEnabled: boolean;
   simPlaying: boolean;
   simSpeed: SimSpeed;
@@ -55,6 +57,8 @@ export function HudOverlay(props: HudOverlayProps) {
           status={props.status}
           soundEnabled={props.soundEnabled}
           onToggleSound={props.onToggleSound}
+          satelliteMode={props.satelliteMode}
+          onToggleSatellite={props.onToggleSatellite}
           simEnabled={props.simEnabled}
           simPlaying={props.simPlaying}
           simSpeed={props.simSpeed}

@@ -11,6 +11,8 @@ services:
         value: /data
       - key: PERSIST_PULSES
         value: "true"
+      - key: SEED_SAMPLE_PULSES
+        value: "false"
       - key: ENABLE_SIMULATOR
         value: "false"
     disk:

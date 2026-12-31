@@ -124,11 +124,13 @@ export function PulseFeed({ pulses, onSelectPulse }: PulseFeedProps) {
                 <span
                   style={{
                     fontSize: '12px',
-                    lineHeight: 1.35,
+                    lineHeight: 1.38,
                     color: 'var(--zz-ink-1)',
-                    whiteSpace: 'nowrap',
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
                     overflow: 'hidden',
-                    textOverflow: 'ellipsis',
+                    wordBreak: 'break-word',
                   }}
                 >
                   {pulse.message}
