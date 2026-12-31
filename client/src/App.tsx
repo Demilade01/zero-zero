@@ -1,9 +1,40 @@
-import { useCallback, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useRef, useState } from 'react';
 import type { Pulse } from '@shared/types';
-import { GlobeCanvas, type GlobeCanvasHandle } from './components/GlobeCanvas';
+import type { GlobeCanvasHandle } from './components/GlobeCanvas';
 import { HudOverlay } from './components/HudOverlay';
 import { useMidnightClock } from './hooks/useMidnightClock';
 import { usePulseSocket } from './hooks/usePulseSocket';
+
+const GlobeCanvas = lazy(() =>
+  import('./components/GlobeCanvas').then((m) => ({ default: m.GlobeCanvas }))
+);
+
+function GlobeFallback() {
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'var(--zz-void)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <span
+        className="zz-tabular"
+        style={{
+          fontSize: '11px',
+          letterSpacing: '0.16em',
+          color: 'var(--zz-ink-3)',
+          textTransform: 'uppercase',
+        }}
+      >
+        00:00 // CALIBRATING GLOBE
+      </span>
+    </div>
+  );
+}
 
 export function App() {
   const globeRef = useRef<GlobeCanvasHandle | null>(null);
@@ -23,15 +54,17 @@ export function App() {
 
   return (
     <main style={{ width: '100vw', height: '100vh', position: 'relative', overflow: 'hidden' }}>
-      <GlobeCanvas
-        ref={globeRef}
-        quantizedOffset={clock.quantizedOffset}
-        midnightLng={clock.midnightLng}
-        pulses={socket.pulses}
-        latestIncoming={socket.latestIncoming}
-        lockToWave={lockToWave}
-        onUserInteract={handleUserInteract}
-      />
+      <Suspense fallback={<GlobeFallback />}>
+        <GlobeCanvas
+          ref={globeRef}
+          quantizedOffset={clock.quantizedOffset}
+          midnightLng={clock.midnightLng}
+          pulses={socket.pulses}
+          latestIncoming={socket.latestIncoming}
+          lockToWave={lockToWave}
+          onUserInteract={handleUserInteract}
+        />
+      </Suspense>
 
       <HudOverlay
         nextZone={clock.nextZone}
