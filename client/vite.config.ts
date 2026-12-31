@@ -16,6 +16,24 @@ export default defineConfig({
         target: 'ws://localhost:3001',
         ws: true,
         changeOrigin: true,
+        configure(proxy) {
+          const isBenignDisconnect = (err: NodeJS.ErrnoException) =>
+            err?.code === 'ECONNABORTED' || err?.code === 'ECONNRESET' || err?.code === 'EPIPE';
+
+          proxy.on('error', (err: NodeJS.ErrnoException) => {
+            if (!isBenignDisconnect(err)) {
+              console.error('[vite ws proxy error]', err.message);
+            }
+          });
+
+          proxy.on('proxyReqWs', (_proxyReq, _req, socket) => {
+            socket.on('error', (err: NodeJS.ErrnoException) => {
+              if (!isBenignDisconnect(err)) {
+                console.error('[vite ws socket error]', err.message);
+              }
+            });
+          });
+        },
       },
       '/api': {
         target: 'http://localhost:3001',
