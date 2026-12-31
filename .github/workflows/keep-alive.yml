@@ -1,0 +1,30 @@
+name: Keep Render Alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render /health endpoint
+        env:
+          RENDER_APP_URL: ${{ vars.RENDER_APP_URL }}
+        run: |
+          if [ -z "$RENDER_APP_URL" ]; then
+            echo "RENDER_APP_URL repository variable is not set yet. Skipping ping."
+            echo "Set it in GitHub -> Settings -> Secrets and variables -> Actions -> Variables."
+            exit 0
+          fi
+
+          BASE_URL="${RENDER_APP_URL%/}"
+          echo "Pinging ${BASE_URL}/health ..."
+          HTTP_CODE=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 60 "${BASE_URL}/health")
+          echo "HTTP ${HTTP_CODE}: $(cat /tmp/health.json)"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "Healthcheck failed with status ${HTTP_CODE}"
+            exit 1
+          fi
