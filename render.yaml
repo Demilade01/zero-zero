@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: zero-zero-2027
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "3001"
+      - key: DATA_DIR
+        value: /data
+      - key: PERSIST_PULSES
+        value: "true"
+      - key: ENABLE_SIMULATOR
+        value: "false"
+    disk:
+      name: zero-zero-pulses
+      mountPath: /data
+      sizeGB: 1
