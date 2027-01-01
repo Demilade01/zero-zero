@@ -1,10 +1,13 @@
-export const TARGET_NEW_YEAR_UTC = Date.UTC(2027, 0, 1, 0, 0, 0);
+export const TARGET_YEAR = 2028;
+export const PREVIOUS_YEAR = TARGET_YEAR - 1;
 
-/** UTC+14 hits 2027-01-01 00:00 local time at 2026-12-31 10:00 UTC. */
-export const SIM_START_UTC = Date.UTC(2026, 11, 31, 10, 0, 0);
+export const TARGET_NEW_YEAR_UTC = Date.UTC(TARGET_YEAR, 0, 1, 0, 0, 0);
 
-/** UTC-12 hits 2027-01-01 00:00 local time at 2027-01-01 12:00 UTC. */
-export const SIM_END_UTC = Date.UTC(2027, 0, 1, 12, 0, 0);
+/** UTC+14 hits Jan 1 00:00 local time at Dec 31 10:00 UTC of the previous year. */
+export const SIM_START_UTC = Date.UTC(PREVIOUS_YEAR, 11, 31, 10, 0, 0);
+
+/** UTC-12 hits Jan 1 00:00 local time at Jan 1 12:00 UTC of the target year. */
+export const SIM_END_UTC = Date.UTC(TARGET_YEAR, 0, 1, 12, 0, 0);
 
 /** Total integer timezone zones from UTC+14 down to UTC-12 (inclusive). */
 export const MAX_UTC_OFFSET = 14;

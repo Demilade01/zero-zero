@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { coarsenCoord, type Pulse } from '../../shared/types.js';
+import { TARGET_YEAR, coarsenCoord, type Pulse } from '../../shared/types.js';
 
 const MAX_PULSES = 100;
 
@@ -13,7 +13,7 @@ function seedPulses(): Pulse[] {
       country: 'Kiribati',
       lat: 1.8721,
       lng: -157.4278,
-      message: 'First light of 2027 from the Line Islands. Clear horizon tonight.',
+      message: `First light of ${TARGET_YEAR} from the Line Islands. Clear horizon tonight.`,
       offsetSec: 18,
     },
     {
@@ -29,7 +29,7 @@ function seedPulses(): Pulse[] {
       country: 'Japan',
       lat: 35.6762,
       lng: 139.6503,
-      message: 'Quiet winter air in Shibuya. Wishing everyone a steady 2027.',
+      message: `Quiet winter air in Shibuya. Wishing everyone a steady ${TARGET_YEAR}.`,
       offsetSec: 94,
     },
     {
@@ -53,7 +53,7 @@ function seedPulses(): Pulse[] {
       country: 'UAE',
       lat: 25.2048,
       lng: 55.2708,
-      message: 'Clear skies over the gulf. Sending calm energy to 2027.',
+      message: `Clear skies over the gulf. Sending calm energy to ${TARGET_YEAR}.`,
       offsetSec: 230,
     },
     {

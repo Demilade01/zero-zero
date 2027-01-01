@@ -5,6 +5,7 @@ import {
   SIM_END_UTC,
   SIM_START_UTC,
   TARGET_NEW_YEAR_UTC,
+  TARGET_YEAR,
   TOTAL_ZONES,
 } from '@shared/types';
 import { REPRESENTATIVE_CITIES_BY_OFFSET, formatUtcOffset } from '../data/cities';
@@ -46,10 +47,12 @@ export interface MidnightCrossing {
 
 function formatHms(ms: number): string {
   const clamped = Math.max(0, Math.floor(ms / 1000));
-  const hours = Math.floor(clamped / 3600);
+  const days = Math.floor(clamped / 86400);
+  const hours = Math.floor((clamped % 86400) / 3600);
   const minutes = Math.floor((clamped % 3600) / 60);
   const seconds = clamped % 60;
-  return [hours, minutes, seconds].map((n) => String(n).padStart(2, '0')).join(':');
+  const hms = [hours, minutes, seconds].map((n) => String(n).padStart(2, '0')).join(':');
+  return days > 0 ? `${days}D ${hms}` : hms;
 }
 
 function computeNextZone(effectiveUtcNow: number, activeOffset: number): NextZoneInfo {
@@ -69,7 +72,7 @@ function computeNextZone(effectiveUtcNow: number, activeOffset: number): NextZon
     return {
       status: 'COMPLETE',
       offset: null,
-      label: 'GLOBAL 2027',
+      label: `GLOBAL ${TARGET_YEAR}`,
       cities: ['ALL ZONES'],
       msRemaining: 0,
       formattedCountdown: '00:00:00',
@@ -168,7 +171,8 @@ export function useMidnightClock(serverTimeOffset: number, userLocation?: UserLo
     const nextZone = computeNextZone(effectiveUtcNow, activeOffset);
 
     const localOffsetHours =
-      userLocation?.offsetHours ?? -new Date(2027, 0, 1, 0, 0, 0).getTimezoneOffset() / 60;
+      userLocation?.offsetHours ??
+      -new Date(TARGET_YEAR, 0, 1, 0, 0, 0).getTimezoneOffset() / 60;
     const localTargetEpoch = TARGET_NEW_YEAR_UTC - localOffsetHours * 3_600_000;
     const localMsRemaining = Math.max(0, localTargetEpoch - effectiveUtcNow);
     const localZone: LocalZoneInfo = {

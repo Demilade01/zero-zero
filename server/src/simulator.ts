@@ -1,4 +1,4 @@
-import type { Pulse } from '../../shared/types.js';
+import { TARGET_YEAR, type Pulse } from '../../shared/types.js';
 
 interface SimCity {
   city: string;
@@ -29,12 +29,12 @@ const SIM_CITIES: SimCity[] = [
 ];
 
 const SIM_MESSAGES = [
-  'Zero hour approaching. Good luck to everyone in 2027.',
+  `Zero hour approaching. Good luck to everyone in ${TARGET_YEAR}.`,
   'Watching the meridian sweep across the ocean from here.',
   'Clean slate. Keep what matters, ship the rest.',
-  'Clear night sky and a quiet room. Happy 2027.',
+  `Clear night sky and a quiet room. Happy ${TARGET_YEAR}.`,
   'Signal received. Checking in from this side of the map.',
-  'Less noise, more craft in 2027.',
+  `Less noise, more craft in ${TARGET_YEAR}.`,
   'Standing by for local midnight.',
   'Greetings to whoever is reading this two timezones ahead.',
 ];

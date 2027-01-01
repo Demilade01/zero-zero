@@ -8,7 +8,7 @@ import {
   SpeakerOffIcon,
   SymbolIcon,
 } from '@radix-ui/react-icons';
-import { SIM_END_UTC, SIM_START_UTC, type ConnectionStatus } from '@shared/types';
+import { SIM_END_UTC, SIM_START_UTC, TARGET_YEAR, type ConnectionStatus } from '@shared/types';
 import type { SimSpeed } from '../hooks/useMidnightClock';
 import type { GlobeTheme } from './GlobeCanvas';
 
@@ -98,7 +98,7 @@ export function TelemetryBar({
             whiteSpace: 'nowrap',
           }}
         >
-          <span style={{ color: 'var(--zz-ink-3)' }}>2027</span>
+          <span style={{ color: 'var(--zz-ink-3)' }}>{TARGET_YEAR}</span>
           <span style={{ color: 'var(--zz-ink-1)' }}>{String(progressPercent).padStart(2, '0')}%</span>
           <span style={{ color: 'var(--zz-ink-3)', fontSize: '10px' }}>
             {String(zonesCompleted).padStart(2, '0')}/{totalZones}

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { TARGET_NEW_YEAR_UTC, type Pulse } from '@shared/types';
+import { TARGET_NEW_YEAR_UTC, TARGET_YEAR, type Pulse } from '@shared/types';
 import type { GlobeCanvasHandle, GlobeTheme } from './components/GlobeCanvas';
 import { HudOverlay } from './components/HudOverlay';
 import {
@@ -101,7 +101,7 @@ export function App() {
 
     // 3. Local dev fallback (loopback IP): browser OS timezone + matching city
     const fallback = detectUserCity();
-    const offsetHours = -new Date(2027, 0, 1, 0, 0, 0).getTimezoneOffset() / 60;
+    const offsetHours = -new Date(TARGET_YEAR, 0, 1, 0, 0, 0).getTimezoneOffset() / 60;
     return {
       city: fallback.name,
       offsetHours,

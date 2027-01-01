@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Crosshair2Icon } from '@radix-ui/react-icons';
+import { TARGET_YEAR } from '@shared/types';
 import type { LocalZoneInfo, NextZoneInfo } from '../hooks/useMidnightClock';
 
 type CountdownMode = 'local' | 'global';
@@ -25,18 +26,18 @@ export function CountdownPanel({
 
   const primarySubLabel = isLocal
     ? localZone.hasCrossed
-      ? `HAPPY NEW YEAR 2027 · ${localZone.city}`
+      ? `HAPPY NEW YEAR ${TARGET_YEAR} · ${localZone.city}`
       : `${localZone.city} · ${localZone.label}`
     : nextZone.status === 'COMPLETE'
-      ? 'ALL ZONES IN 2027'
+      ? `ALL ZONES IN ${TARGET_YEAR}`
       : `NEXT: ${nextZone.label} · ${nextZone.cities.join(' / ')}`;
 
   const secondaryLine = isLocal
     ? nextZone.status === 'COMPLETE'
-      ? 'WAVE: ALL ZONES IN 2027'
+      ? `WAVE: ALL ZONES IN ${TARGET_YEAR}`
       : `WAVE NEXT: ${nextZone.label} · ${nextZone.formattedCountdown}`
     : localZone.hasCrossed
-      ? `${localZone.city}: IN 2027`
+      ? `${localZone.city}: IN ${TARGET_YEAR}`
       : `${localZone.city} (${localZone.label}): ${localZone.formattedCountdown}`;
 
   return (
