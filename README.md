@@ -1,6 +1,6 @@
 # 00:00 // GLOBAL
 
-Real-time 3D global New Year's countdown (`2027-01-01T00:00:00Z`) and live WebSocket guestbook. Visitors watch midnight sweep westward across Earth from `UTC+14` (Kiritimati) to `UTC-12` (Baker Island) in real time while broadcasting one-line transmissions that trigger live 3D light pulses, spikes, and floating callouts from their verified locations.
+Real-time 3D global New Year's countdown (`2028-01-01T00:00:00Z`) and live WebSocket guestbook. Visitors watch midnight sweep westward across Earth from `UTC+14` (Kiritimati) to `UTC-12` (Baker Island) in real time while broadcasting one-line transmissions that trigger live 3D light pulses, spikes, and floating callouts from their verified locations.
 
 ---
 
@@ -8,10 +8,10 @@ Real-time 3D global New Year's countdown (`2027-01-01T00:00:00Z`) and live WebSo
 
 - **Tailored Local + Global Chronometer**: Defaults to `00:00 // LOCAL` (counting down to the visitor's own local midnight, including half-hour offsets like `UTC+5:30`) with a `[ LOCAL | GLOBAL ]` toggle and a live secondary readout of the next global wave crossing.
 - **3-Way Orbital Themes (`MONO | DAY | NIGHT`)**: Site-wide `data-theme` switching via CSS custom properties (persisted in `localStorage`):
-  - `MONO` — Void-black chronometer HUD + matte `#070709` globe with stepped `2026` / `2027` country elevations.
+  - `MONO` — Void-black chronometer HUD + matte `#070709` globe with stepped `2027` / `2028` country elevations.
   - `DAY` — Light daylight flight-deck HUD + NASA Blue Marble satellite imagery with topology bump map.
   - `NIGHT` — Midnight-slate HUD + NASA Black Marble city lights at night.
-- **Live New Year Celebrations**: When any timezone crosses `00:00:00` (live or in `SIMULATE`), the meridian flares, a top-center `00:00 // HAPPY NEW YEAR 2027` banner appears, and flagship cities in that zone emit expanding celebration rings + animated floating `HAPPY NEW YEAR 2027` tags (plus ambient beacons on the 3 most recently crossed 2027 cities).
+- **Live New Year Celebrations**: When any timezone crosses `00:00:00` (live or in `SIMULATE`), the meridian flares, a top-center `00:00 // HAPPY NEW YEAR 2028` banner appears, and flagship cities in that zone emit expanding celebration rings + 3D spherical fireworks + animated floating `HAPPY NEW YEAR 2028` tags (plus ambient beacons on the 3 most recently crossed 2028 cities).
 - **Hybrid Verified Location (Server IP + Optional GPS)**:
   - Server resolves visitor location automatically from Cloudflare/Vercel edge headers or offline `geoip-lite` (`locationSource: 'ip'`) and enforces server coordinates so cities cannot be spoofed from DevTools.
   - Visitors can optionally click the crosshair button (`navigator.geolocation`) to use GPS (`locationSource: 'gps'`), rounded to `0.1°` (about 11 km) before it is sent, stored, or broadcast. Loopback/localhost dev connections gracefully fall back to browser timezone (`locationSource: 'tz'`).
@@ -46,7 +46,7 @@ Real-time 3D global New Year's countdown (`2027-01-01T00:00:00Z`) and live WebSo
 │   │   │   ├── HudOverlay.tsx    # Pointer-events-none HUD container
 │   │   │   ├── CountdownPanel.tsx# Top-left LOCAL/GLOBAL countdown + LOCK TO WAVE toggle
 │   │   │   ├── TelemetryBar.tsx  # Top-right progress, NODES, MONO|DAY|NIGHT, audio & SIM scrubber
-│   │   │   ├── MidnightBanner.tsx# Top-center 00:00 // HAPPY NEW YEAR 2027 crossing banner
+│   │   │   ├── MidnightBanner.tsx# Top-center 00:00 // HAPPY NEW YEAR 2028 crossing banner
 │   │   │   ├── PulseFeed.tsx     # Collapsible live feed (last 5, 2-line wrap, click to fly camera)
 │   │   │   └── BroadcastBar.tsx  # Bottom-center locked location pill + GPS trigger + 140-char input
 │   │   ├── hooks/

@@ -1,3 +1,4 @@
+import { TARGET_YEAR } from '@shared/types';
 import type { MidnightCrossing } from '../hooks/useMidnightClock';
 
 interface MidnightBannerProps {
@@ -39,7 +40,7 @@ export function MidnightBanner({ crossing }: MidnightBannerProps) {
           whiteSpace: 'nowrap',
         }}
       >
-        00:00 // HAPPY NEW YEAR 2027
+        00:00 // HAPPY NEW YEAR {TARGET_YEAR}
       </span>
 
       <span

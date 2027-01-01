@@ -5,20 +5,17 @@ on:
     - cron: '*/10 * * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Render /health endpoint
         env:
-          RENDER_APP_URL: ${{ vars.RENDER_APP_URL }}
+          RENDER_APP_URL: ${{ vars.RENDER_APP_URL || 'https://zero-zero.onrender.com' }}
         run: |
-          if [ -z "$RENDER_APP_URL" ]; then
-            echo "RENDER_APP_URL repository variable is not set yet. Skipping ping."
-            echo "Set it in GitHub -> Settings -> Secrets and variables -> Actions -> Variables."
-            exit 0
-          fi
-
           BASE_URL="${RENDER_APP_URL%/}"
           echo "Pinging ${BASE_URL}/health ..."
           HTTP_CODE=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 60 "${BASE_URL}/health")

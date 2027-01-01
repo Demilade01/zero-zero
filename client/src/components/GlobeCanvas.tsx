@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import Globe, { type GlobeMethods } from 'react-globe.gl';
 import * as THREE from 'three';
-import type { Pulse } from '@shared/types';
+import { TARGET_YEAR, type Pulse } from '@shared/types';
 import type { MidnightCrossing } from '../hooks/useMidnightClock';
 import { getCitiesForOffset, getRecentlyCrossedCities } from '../data/cities';
 import { GlobeFireworksManager, type FireworkTarget } from '../lib/fireworks';
@@ -119,7 +119,7 @@ export const GlobeCanvas = forwardRef<GlobeCanvasHandle, GlobeCanvasProps>(funct
         ...crossedCities.map((c) => ({
           id: `hny-burst-${crossing.id}-${c.name}`,
           city: c.name,
-          message: 'HAPPY NEW YEAR 2027',
+          message: `HAPPY NEW YEAR ${TARGET_YEAR}`,
           lat: c.lat,
           lng: c.lng,
           expiresAt: now + 9_500,

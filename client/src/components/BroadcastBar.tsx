@@ -4,6 +4,7 @@ import {
   MAX_MESSAGE_LENGTH,
   MAX_USERNAME_LENGTH,
   MIN_USERNAME_LENGTH,
+  TARGET_YEAR,
   coarsenCoord,
   type ConnectionStatus,
   type DetectedLocation,
@@ -480,8 +481,12 @@ export function BroadcastBar({
               if (localError) setLocalError(null);
               if (error) onClearError();
             }}
-            placeholder={isCompact ? 'Transmit for 2027...' : 'Drop a transmission for 2027...'}
-            aria-label="Broadcast message for 2027"
+            placeholder={
+              isCompact
+                ? `Transmit for ${TARGET_YEAR}...`
+                : `Drop a transmission for ${TARGET_YEAR}...`
+            }
+            aria-label={`Broadcast message for ${TARGET_YEAR}`}
             style={{
               flex: 1,
               minWidth: 0,
